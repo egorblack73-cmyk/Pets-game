@@ -1619,12 +1619,12 @@ const asLevel=id=>Math.min(50,Math.max(1,Math.trunc(Number($(id).value))||1));
 const raid=()=>$('mode').value==='raid';
 const isMultiplayer=()=>$('mode').value==='multiplayer';
 
-const MP_QUEUE_KEY='telemon_mp_queue_v1';
-const MP_ROOM_PREFIX='telemon_mp_room_v1_';
+const MP_SEEKERS_KEY='telemon_mp_seekers_v1';
+const MP_ROOMS_KEY='telemon_mp_rooms_v1';
 const MP_CLIENT_ID='plr_'+Math.random().toString(36).slice(2,10);
 const MP_SEARCH_SEC=30;
 let mpChannel=null;
-try{if(typeof BroadcastChannel!=='undefined')mpChannel=new BroadcastChannel('telemon_mp_bus_v1')}catch{}
+try{if(typeof BroadcastChannel!=='undefined')mpChannel=new BroadcastChannel('telemon_mp_bus_v2')}catch{}
 
 const mpState={
   searching:false,
@@ -1633,6 +1633,7 @@ const mpState={
   pollId:null,
   roomId:null,
   role:null,
+  opponentId:null,
   opponentName:null,
   opponentPet:null,
   equalizedLevel:1,
@@ -1647,6 +1648,15 @@ const randomPlayerNicknames=[
   'DimaPro','АртёмКрит','NikaSky','Vortex99','Соня_Лаб',
   'TimaStorm','Егор_2026','MilaMoon','RikoZen','Даня_Вольт'
 ];
+
+function readMapStorage(key){
+  const parsed=tryParseJson(localStorage.getItem(key));
+  return (parsed&&typeof parsed==='object')?parsed:{};
+}
+
+function writeMapStorage(key, obj){
+  try{localStorage.setItem(key,JSON.stringify(obj))}catch{}
+}
 
 function buildPlayerSnapshot(){
   const pObj=pets[state.picked];
@@ -1665,6 +1675,16 @@ function buildPlayerSnapshot(){
   };
 }
 
+function removeSelfFromSeekers(){
+  try{
+    const seekers=readMapStorage(MP_SEEKERS_KEY);
+    if(seekers[MP_CLIENT_ID]){
+      delete seekers[MP_CLIENT_ID];
+      writeMapStorage(MP_SEEKERS_KEY,seekers);
+    }
+  }catch{}
+}
+
 function stopMpSearch(){
   clearInterval(mpState.timerId);
   clearInterval(mpState.pollId);
@@ -1673,21 +1693,23 @@ function stopMpSearch(){
   mpState.searching=false;
   const box=$('mp-queue-box');
   if(box)box.hidden=true;
-  try{
-    const q=tryParseJson(localStorage.getItem(MP_QUEUE_KEY));
-    if(q&&q.clientId===MP_CLIENT_ID)localStorage.removeItem(MP_QUEUE_KEY);
-  }catch{}
+  removeSelfFromSeekers();
 }
 
 function leaveMpRoom(){
   if(mpState.roomId){
     try{
       if(mpChannel)mpChannel.postMessage({type:'mp_leave',roomId:mpState.roomId,from:MP_CLIENT_ID});
-      localStorage.removeItem(MP_ROOM_PREFIX+mpState.roomId);
+      const rooms=readMapStorage(MP_ROOMS_KEY);
+      if(rooms[mpState.roomId]){
+        delete rooms[mpState.roomId];
+        writeMapStorage(MP_ROOMS_KEY,rooms);
+      }
     }catch{}
   }
   mpState.roomId=null;
   mpState.role=null;
+  mpState.opponentId=null;
   mpState.opponentName=null;
   mpState.opponentPet=null;
   mpState.isBotControlled=false;
@@ -1735,12 +1757,14 @@ function generateRandomBotPlayer(myLevel){
 }
 
 function launchMpMatchWithLivePlayer(roomData, amHost){
+  if(mpState.roomId===roomData.roomId&&F&&F.isLiveMp)return;
   stopMpSearch();
   const oppSnap=amHost?roomData.guest:roomData.host;
   const eqLevel=roomData.equalizedLevel;
 
   mpState.roomId=roomData.roomId;
   mpState.role=amHost?'host':'guest';
+  mpState.opponentId=oppSnap.clientId;
   mpState.opponentName=oppSnap.nick;
   mpState.opponentPet=pets[oppSnap.petIndex]||pets.find(p=>p.name===oppSnap.petName)||pets[0];
   mpState.equalizedLevel=eqLevel;
@@ -1780,6 +1804,7 @@ function launchMpMatchWithBotFallback(){
 
   mpState.roomId=null;
   mpState.role='bot';
+  mpState.opponentId=null;
   mpState.opponentName=botPlayer.nick;
   mpState.opponentPet=botPlayer.pet;
   mpState.equalizedLevel=myLevel;
@@ -1806,47 +1831,77 @@ function launchMpMatchWithBotFallback(){
   toast(`🤖 Соперник не найден за 30с: игрок под управлением бота (${botPlayer.nick} — ${botPlayer.pet.name})`);
 }
 
+function checkExistingRoomForMe(){
+  const rooms=readMapStorage(MP_ROOMS_KEY);
+  const now=Date.now();
+  for(const [rId,room] of Object.entries(rooms)){
+    if(!room||typeof room!=='object')continue;
+    if(now-(Number(room.createdAt)||0)>120000)continue;
+    if(room.host?.clientId===MP_CLIENT_ID){
+      launchMpMatchWithLivePlayer(room,true);
+      return true;
+    }
+    if(room.guest?.clientId===MP_CLIENT_ID){
+      launchMpMatchWithLivePlayer(room,false);
+      return true;
+    }
+  }
+  return false;
+}
+
 function tryMatchmakingTick(){
   if(!mpState.searching)return;
+  if(checkExistingRoomForMe())return;
+
   const now=Date.now();
   const mySnap=buildPlayerSnapshot();
 
-  try{
-    const rawQ=tryParseJson(localStorage.getItem(MP_QUEUE_KEY));
-    if(rawQ&&rawQ.matchedRoomId&&(rawQ.host?.clientId===MP_CLIENT_ID||rawQ.guest?.clientId===MP_CLIENT_ID)){
-      const room=tryParseJson(localStorage.getItem(MP_ROOM_PREFIX+rawQ.matchedRoomId));
-      if(room){
-        localStorage.removeItem(MP_QUEUE_KEY);
-        launchMpMatchWithLivePlayer(room,room.host.clientId===MP_CLIENT_ID);
-        return;
-      }
+  const seekers=readMapStorage(MP_SEEKERS_KEY);
+  const cleanedSeekers={};
+  for(const [k,v] of Object.entries(seekers)){
+    if(v&&typeof v==='object'&&v.clientId&&(now-(Number(v.ts)||0))<12000){
+      cleanedSeekers[k]=v;
     }
-    if(rawQ&&rawQ.clientId&&rawQ.clientId!==MP_CLIENT_ID&&!rawQ.matchedRoomId&&(now-rawQ.ts)<12000){
-      const eqLevel=Math.max(1,Math.min(50,Math.round((mySnap.level+rawQ.level)/2)));
-      const roomId='room_'+Math.random().toString(36).slice(2,10);
+  }
+  cleanedSeekers[MP_CLIENT_ID]=mySnap;
+
+  const candidates=Object.values(cleanedSeekers)
+    .filter(p=>p.clientId!==MP_CLIENT_ID)
+    .sort((a,b)=>String(a.clientId).localeCompare(String(b.clientId)));
+
+  if(candidates.length>0){
+    const peer=candidates[0];
+    // Детерминированный выбор инициатора комнаты по clientId, чтобы два игрока не создали две разные комнаты одновременно
+    const iCreateRoom=String(MP_CLIENT_ID).localeCompare(String(peer.clientId))<0;
+    if(iCreateRoom){
+      const eqLevel=Math.max(1,Math.min(50,Math.round((mySnap.level+peer.level)/2)));
+      const roomId='room_'+MP_CLIENT_ID.slice(-4)+'_'+peer.clientId.slice(-4)+'_'+Math.random().toString(36).slice(2,6);
       const roomData={
         roomId,
         seed:Math.floor(Math.random()*1000000)+1,
         equalizedLevel:eqLevel,
-        host:rawQ,
-        guest:mySnap,
+        host:mySnap,
+        guest:peer,
         turns:{},
         createdAt:now
       };
-      localStorage.setItem(MP_ROOM_PREFIX+roomId,JSON.stringify(roomData));
-      localStorage.setItem(MP_QUEUE_KEY,JSON.stringify({
-        matchedRoomId:roomId,
-        host:rawQ,
-        guest:mySnap,
-        ts:now
-      }));
-      if(mpChannel)mpChannel.postMessage({type:'mp_matched',room:roomData});
-      launchMpMatchWithLivePlayer(roomData,false);
+      delete cleanedSeekers[MP_CLIENT_ID];
+      delete cleanedSeekers[peer.clientId];
+      writeMapStorage(MP_SEEKERS_KEY,cleanedSeekers);
+
+      const rooms=readMapStorage(MP_ROOMS_KEY);
+      rooms[roomId]=roomData;
+      writeMapStorage(MP_ROOMS_KEY,rooms);
+
+      if(mpChannel){
+        try{mpChannel.postMessage({type:'mp_matched',room:roomData})}catch{}
+      }
+      launchMpMatchWithLivePlayer(roomData,true);
       return;
     }
-    localStorage.setItem(MP_QUEUE_KEY,JSON.stringify(mySnap));
-  }catch{}
+  }
 
+  writeMapStorage(MP_SEEKERS_KEY,cleanedSeekers);
   if(mpChannel){
     try{mpChannel.postMessage({type:'mp_seeking',player:mySnap})}catch{}
   }
@@ -1870,7 +1925,7 @@ function startMultiplayerSearch(){
   render();
 
   tryMatchmakingTick();
-  mpState.pollId=setInterval(tryMatchmakingTick,700);
+  mpState.pollId=setInterval(tryMatchmakingTick,450);
   mpState.timerId=setInterval(()=>{
     if(!mpState.searching){
       stopMpSearch();
@@ -1970,15 +2025,15 @@ function submitLiveMpMove(move){
   render();
 
   try{
-    const key=MP_ROOM_PREFIX+mpState.roomId;
-    const room=tryParseJson(localStorage.getItem(key))||{roomId:mpState.roomId,turns:{}};
+    const rooms=readMapStorage(MP_ROOMS_KEY);
+    const room=rooms[mpState.roomId]||{roomId:mpState.roomId,turns:{}};
     if(!room.turns)room.turns={};
     if(!room.turns[nextTurn])room.turns[nextTurn]={};
     room.turns[nextTurn][MP_CLIENT_ID]=move;
-    localStorage.setItem(key,JSON.stringify(room));
-    const oppId=mpState.role==='host'?room.guest?.clientId:room.host?.clientId;
-    if(oppId&&room.turns[nextTurn][oppId]){
-      mpState.pendingOppMove=room.turns[nextTurn][oppId];
+    rooms[mpState.roomId]=room;
+    writeMapStorage(MP_ROOMS_KEY,rooms);
+    if(mpState.opponentId&&room.turns[nextTurn][mpState.opponentId]){
+      mpState.pendingOppMove=room.turns[nextTurn][mpState.opponentId];
     }
   }catch{}
 
@@ -2004,9 +2059,8 @@ if(mpChannel){
       tryMatchmakingTick();
     }else if(msg.type==='mp_matched'&&mpState.searching&&msg.room){
       const r=msg.room;
-      if(r.host?.clientId===MP_CLIENT_ID||r.guest?.clientId===MP_CLIENT_ID){
-        launchMpMatchWithLivePlayer(r,r.host.clientId===MP_CLIENT_ID);
-      }
+      if(r.host?.clientId===MP_CLIENT_ID)launchMpMatchWithLivePlayer(r,true);
+      else if(r.guest?.clientId===MP_CLIENT_ID)launchMpMatchWithLivePlayer(r,false);
     }else if(msg.type==='mp_move'&&F&&F.isLiveMp&&msg.roomId===mpState.roomId&&msg.from!==MP_CLIENT_ID){
       if(msg.turn===F.turn+1){
         mpState.pendingOppMove=msg.move;
@@ -2031,14 +2085,14 @@ if(mpChannel){
 
 window.addEventListener('storage',e=>{
   if(!e.key)return;
-  if(e.key===MP_QUEUE_KEY&&mpState.searching){
+  if((e.key===MP_SEEKERS_KEY||e.key===MP_ROOMS_KEY)&&mpState.searching){
     tryMatchmakingTick();
-  }else if(mpState.roomId&&e.key===MP_ROOM_PREFIX+mpState.roomId&&F&&F.isLiveMp&&!F.end){
-    const room=tryParseJson(e.newValue);
+  }else if(e.key===MP_ROOMS_KEY&&mpState.roomId&&F&&F.isLiveMp&&!F.end){
+    const rooms=tryParseJson(e.newValue)||{};
+    const room=rooms[mpState.roomId];
     const nextTurn=F.turn+1;
-    const oppId=mpState.role==='host'?room?.guest?.clientId:room?.host?.clientId;
-    if(oppId&&room?.turns?.[nextTurn]?.[oppId]){
-      mpState.pendingOppMove=room.turns[nextTurn][oppId];
+    if(mpState.opponentId&&room?.turns?.[nextTurn]?.[mpState.opponentId]){
+      mpState.pendingOppMove=room.turns[nextTurn][mpState.opponentId];
       resolveLiveMpTurnIfReady();
     }
   }
