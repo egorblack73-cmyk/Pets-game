@@ -1657,22 +1657,47 @@ const MP_PRIVATE_LOBBY_CHANNEL='private-my-channel';
 
 mpState.remoteSeekers = {};
 
+const DEFAULT_MP_RELAY_URL='https://bitter-darkness-8652.egorblack73.workers.dev/';
+const MP_RELAY_CLEARED_KEY='telemon_mp_relay_cleared_v1';
+
+function getRelayUrlFromQuery(){
+  try{
+    const params=new URLSearchParams(window.location.search||'');
+    return String(params.get('relay')||'').trim();
+  }catch{return ''}
+}
+
 function getRelayUrl(){
+  try{
+    const fromQuery=getRelayUrlFromQuery();
+    if(fromQuery)return fromQuery;
+  }catch{}
   try{
     const input=$('mp-relay-input');
     const val=input?String(input.value||'').trim():'';
     if(val)return val;
   }catch{}
   try{
-    return String(localStorage.getItem('telemon_mp_relay_url_v1')||'').trim();
-  }catch{return ''}
+    const saved=String(localStorage.getItem('telemon_mp_relay_url_v1')||'').trim();
+    if(saved)return saved;
+  }catch{}
+  try{
+    const cleared=localStorage.getItem(MP_RELAY_CLEARED_KEY)==='1';
+    if(!cleared&&DEFAULT_MP_RELAY_URL)return DEFAULT_MP_RELAY_URL;
+  }catch{}
+  return '';
 }
 
 function setRelayUrl(url){
   const clean=String(url||'').trim();
   try{
-    if(clean)localStorage.setItem('telemon_mp_relay_url_v1',clean);
-    else localStorage.removeItem('telemon_mp_relay_url_v1');
+    if(clean){
+      localStorage.setItem('telemon_mp_relay_url_v1',clean);
+      localStorage.removeItem(MP_RELAY_CLEARED_KEY);
+    }else{
+      localStorage.removeItem('telemon_mp_relay_url_v1');
+      if(DEFAULT_MP_RELAY_URL)localStorage.setItem(MP_RELAY_CLEARED_KEY,'1');
+    }
   }catch{}
 }
 
@@ -3698,7 +3723,10 @@ function bindMpEvents(ch) {
 }
 
 try {
-  const relayUrl = localStorage.getItem('telemon_mp_relay_url_v1') || '';
+  const qRelay = new URLSearchParams(window.location.search || '').get('relay') || '';
+  const savedRelay = localStorage.getItem('telemon_mp_relay_url_v1') || '';
+  const clearedRelay = localStorage.getItem('telemon_mp_relay_cleared_v1') === '1';
+  const relayUrl = String(qRelay || savedRelay || (!clearedRelay ? '' : '')).trim();
   const clientOptions = {
     appKey: 'app_371dae6cc706b973eee5237dd1a0cc80f357f6f9',
     cluster: 'eu'
