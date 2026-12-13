@@ -390,6 +390,29 @@ h3{font-size:15px;letter-spacing:-.015em}
 [hidden]{display:none!important}
 @media (max-width:770px){.layout,.gacha-grid{grid-template-columns:1fr}.right{grid-template-columns:1fr;align-items:start}.stage{min-height:245px}}
 @media (max-width:580px){.shell{padding-top:12px}.stage{min-height:215px}.actor{bottom:40px}.config{padding:0 8px 8px}.stage .gauge-name{font-size:10px}}
+
+/* Модальное окно замены атаки (шаг 1: питомец, шаг 2: слот) */
+.move-modal::backdrop{background:rgba(8,6,16,.76);backdrop-filter:blur(4px)}
+.move-modal{max-width:520px;width:calc(100% - 24px);background:#1b1827;color:#f6f1ff;border:1px solid #55436b;border-radius:18px;padding:16px;box-shadow:0 20px 60px #000c}
+.move-modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding-bottom:10px;border-bottom:1px solid #393148}
+.move-modal-steps{display:flex;gap:6px;margin:10px 0 8px}
+.step-pill{flex:1;text-align:center;padding:6px 8px;border-radius:10px;border:1px solid #393148;background:#201d2b;font-size:11.5px;font-weight:800;color:var(--muted)}
+.step-pill.active{border-color:#c3aaff;background:#312545;color:#fff}
+.step-pill.done{border-color:#3d7352;background:#192e22;color:var(--green)}
+.modal-pet-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;max-height:310px;overflow:auto;padding:2px}
+.modal-pet-card{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid #393148;border-radius:12px;background:#201d2b;text-align:left;transition:border-color .15s,background .15s}
+.modal-pet-card:hover{border-color:#c3aaff;background:#29223a}
+.modal-pet-card.selected{border-color:#c3aaff;background:#312545}
+.modal-pet-ava{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:10px;background:#28223b}
+.modal-pet-ava svg{width:34px;height:34px}
+.modal-slot-list{display:grid;gap:8px;max-height:330px;overflow:auto;padding:2px}
+.modal-slot-btn{display:grid;gap:4px;padding:10px 11px;border:1px solid #393148;border-radius:12px;background:#201d2b;text-align:left;transition:border-color .15s,background .15s}
+.modal-slot-btn:hover{border-color:#c3aaff;background:#2b233d}
+.modal-slot-btn.equipped{border-color:#3d7352;background:#192e22}
+.modal-slot-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;font-weight:850}
+.modal-slot-sub{font-size:11px;color:#d7cce9;line-height:1.35}
+.inv-row.move-clickable{cursor:pointer;transition:border-color .15s,background .15s}
+.inv-row.move-clickable:hover{border-color:#c3aaff;background:#262136}
 </style>
 </head>
 <body>
@@ -569,21 +592,7 @@ h3{font-size:15px;letter-spacing:-.015em}
           <span class="badge" id="bag-total">0 предметов</span>
         </div>
         <div class="section-body">
-          <p class="sub">Выбирай <b>питомца</b> и <b>слот атаки (№1–№4)</b>, вместо которого ставишь выбитый приём. У каждого питомца можно настроить любой из 4 слотов независимо.</p>
-          <div class="filter-bar" style="background:#201d2b;border:1px solid #393148;border-radius:12px;padding:10px">
-            <label class="sub" style="flex:1;min-width:180px">Кому ставим атаку
-              <select id="target-move-pet" class="lab" style="margin-top:4px"></select>
-            </label>
-            <label class="sub" style="flex:1;min-width:180px">Какой слот заменяем
-              <select id="target-move-slot" class="lab" style="margin-top:4px">
-                <option value="atk0">Слот №1 (базовый приём)</option>
-                <option value="atk1" selected>Слот №2 (спецприём №1)</option>
-                <option value="atk2">Слот №3 (спецприём №2)</option>
-                <option value="atk3">Слот №4 (ультимативный приём)</option>
-              </select>
-            </label>
-          </div>
-          <div id="move-compare-panel" class="move-compare-box" aria-live="polite"></div>
+          <p class="sub">Нажми на любую <b>выбитую атаку</b> — откроется меню, где ты сначала выберешь <b>питомца</b>, а затем <b>слот (№1–№4)</b>, в который поставить приём.</p>
           <h3>Выбитые атаки (100 видов на каждый тип)</h3>
           <div class="filter-bar">
             <select id="filter-move-type" class="lab" aria-label="Фильтр атак по типу">
@@ -641,6 +650,29 @@ h3{font-size:15px;letter-spacing:-.015em}
   </footer>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+
+<dialog id="move-assign-dialog" class="move-modal" aria-labelledby="move-modal-title">
+  <div style="display:grid;gap:10px">
+    <div class="move-modal-head">
+      <div>
+        <div class="label" style="margin-bottom:3px">ЗАМЕНА АТАКИ</div>
+        <h3 id="move-modal-title" style="margin:0">Выбор питомца</h3>
+        <div id="move-modal-attack-info" class="sub" style="margin-top:3px"></div>
+      </div>
+      <button type="button" class="smallbtn" id="move-modal-close" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="move-modal-steps">
+      <div class="step-pill active" id="move-step-1-pill">1. Выбор питомца</div>
+      <div class="step-pill" id="move-step-2-pill">2. Выбор слота (№1–№4)</div>
+    </div>
+    <div id="move-modal-body"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:2px">
+      <button type="button" class="smallbtn" id="move-modal-back" hidden>← Другой питомец</button>
+      <span class="sub" id="move-modal-hint">Шаг 1 из 2: нажми на питомца</span>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="gh-dialog" style="max-width:460px;width:calc(100% - 24px);background:#1b1827;color:#f6f1ff;border:1px solid #55436b;border-radius:16px;padding:16px;box-shadow:0 18px 50px #000c">
   <form method="dialog" style="display:grid;gap:10px">
@@ -2255,22 +2287,6 @@ function renderTabsData(){
     :'базовые (№1–№4)';
   set('equip-hint',`Атаки: ${cmSummary} · Свиток: ${scr?`${scr.icon} ${scr.name}`:'нет'} · Талисман: ${tal?`${tal.icon} ${tal.name}`:'нет'}`);
 
-  const petSel=$('target-move-pet');
-  if(petSel){
-    const prevVal=petSel.value;
-    petSel.innerHTML=ownedNames.map(nm=>{
-      const pIdx=pets.findIndex(x=>x.name===nm);
-      const pObj=pets[pIdx];
-      const pRec=state.owned[nm];
-      const mark=pIdx===state.picked?' (на арене)':'';
-      return `<option value="${pIdx}">${pObj.icon} ${nm} · ${pRec?.level||1} ур.${mark}</option>`;
-    }).join('');
-    if(prevVal&&[...petSel.options].some(o=>o.value===prevVal)){
-      petSel.value=prevVal;
-    }else{
-      petSel.value=String(state.picked);
-    }
-  }
   set('reward-hint',raid()?'Победа над боссом: от 120 ✨ · без лимитов':'Победа в дуэли: 90 ✨ · Ничья: 35 ✨ · Поражение: 25 ✨');
 
   $('owned-list').innerHTML=ownedNames.map(nameStr=>{
@@ -2308,74 +2324,25 @@ function renderTabsData(){
     return true;
   });
 
-  const chosenPetIdx=Number($('target-move-pet')?.value);
-  const targetPet=(Number.isInteger(chosenPetIdx)&&chosenPetIdx>=0&&chosenPetIdx<pets.length&&state.owned[pets[chosenPetIdx].name])
-    ?pets[chosenPetIdx]
-    :activePet;
-  const targetRec=state.owned[targetPet.name];
-  const chosenSlot=$('target-move-slot')?.value||'atk1';
-  const slotIdx=Math.max(0,Math.min(3,Number(chosenSlot.replace('atk',''))||1));
-  const slotNum=slotIdx+1;
-
-  const currentSlotAttacks=buildPetAttacks(targetPet,true);
-  const curAtk=currentSlotAttacks[slotIdx]||targetPet.attacks[slotIdx]||targetPet.attacks[0];
-  const candEntry=(previewMoveUid&&state.learnedMoves.find(x=>x.uid===previewMoveUid))||filteredMoves[0]||state.learnedMoves[0]||null;
-  const compareBox=$('move-compare-panel');
-  if(compareBox){
-    if(!candEntry){
-      compareBox.innerHTML=`<div class="move-compare-head"><strong>Сравнение для слота №${slotNum} (${targetPet.name})</strong><span class="sub">Выбей атаку из ящика, чтобы сравнить со слотом</span></div>
-      <div class="move-slot-card"><span class="move-slot-label">Текущая в слоте №${slotNum}</span><span class="move-slot-title">${typeFx[curAtk.type]?.icon||'⚔'} ${curAtk.name}</span><span class="move-slot-meta">${curAtk.type} · ×${curAtk.mult.toFixed(2)} · ${effectLabels[curAtk.effect]||'—'} · КД: ${curAtk.maxCd} ход.</span></div>`;
-    }else{
-      const candTpl=getMoveTemplate(candEntry.moveId);
-      const candRar=rarities[candEntry.rarity]||rarities.common;
-      const candMult=calcMoveMult(candTpl,candEntry.rarity);
-      const delta=Number((candMult-curAtk.mult).toFixed(2));
-      const deltaCls=delta>0?'up':delta<0?'down':'';
-      const deltaLabel=delta>0?`Сила +${delta.toFixed(2)} (×${candMult.toFixed(2)} vs ×${curAtk.mult.toFixed(2)})`:delta<0?`Сила ${delta.toFixed(2)} (×${candMult.toFixed(2)} vs ×${curAtk.mult.toFixed(2)})`:`Сила без изменений (×${candMult.toFixed(2)})`;
-      const sameTypeBadge=candTpl.type===targetPet.type?'STAB ×1,2 с питомцем':'Другой тип';
-      const cdDiff=candTpl.maxCd-curAtk.maxCd;
-      const cdLabel=cdDiff===0?`КД: ${candTpl.maxCd} ход.`:cdDiff>0?`КД: ${candTpl.maxCd} ход. (+${cdDiff})`:`КД: ${candTpl.maxCd} ход. (${cdDiff})`;
-      compareBox.innerHTML=`<div class="move-compare-head"><strong>Сравнение замены · ${targetPet.name} (слот №${slotNum})</strong><span class="sub">Кликни «Сравнить» на любой выбитой атаке</span></div>
-      <div class="move-compare-grid">
-        <div class="move-slot-card">
-          <span class="move-slot-label">Сейчас в слоте №${slotNum}</span>
-          <span class="move-slot-title">${typeFx[curAtk.type]?.icon||'⚔'} ${curAtk.name}${curAtk.replaced||curAtk.rarity?' <span class="sub">(замена)</span>':' <span class="sub">(базовая)</span>'}</span>
-          <span class="move-slot-meta">${curAtk.type} · Сила ×${curAtk.mult.toFixed(2)}<br>${effectLabels[curAtk.effect]||'—'} · КД: ${curAtk.maxCd} ход.</span>
-        </div>
-        <div class="move-compare-arrow" aria-hidden="true">→</div>
-        <div class="move-slot-card new-move">
-          <span class="move-slot-label">Новая атака · <span class="${candRar.cls}">${candRar.label}</span></span>
-          <span class="move-slot-title">${typeFx[candTpl.type]?.icon||'⚔'} ${candTpl.name}</span>
-          <span class="move-slot-meta">${candTpl.type} · Сила ×${candMult.toFixed(2)}<br>${effectLabels[candTpl.effect]||'—'} · КД: ${candTpl.maxCd} ход.</span>
-        </div>
-      </div>
-      <div class="move-diff-line">
-        <span class="diff-pill ${deltaCls}">${deltaLabel}</span>
-        <span class="diff-pill">${sameTypeBadge}</span>
-        <span class="diff-pill">${cdLabel}</span>
-        <span class="diff-pill">Эффект: ${effectLabels[candTpl.effect]||'—'}</span>
-      </div>`;
-    }
-  }
-
   $('moves-list').innerHTML=filteredMoves.length?filteredMoves.map(m=>{
     const tpl=getMoveTemplate(m.moveId);
     const rar=rarities[m.rarity]||rarities.common;
     const mult=calcMoveMult(tpl,m.rarity);
-    const isEquippedInSlot=targetRec?.customMoves?.[chosenSlot]?.uid===m.uid;
-    const isCompared=candEntry?.uid===m.uid;
-    const usedSlots=Object.entries(targetRec?.customMoves||{})
-      .filter(([,v])=>v&&v.uid===m.uid)
-      .map(([k])=>`№${Number(k.replace('atk',''))+1}`);
-    const usedBadge=usedSlots.length?` · стоит в слоте ${usedSlots.join(', ')} у ${targetPet.name}`:'';
-    return `<div class="inv-row">
+    const equippedWhere=[];
+    for(const [pName,rec] of Object.entries(state.owned)){
+      const slots=Object.entries(rec?.customMoves||{})
+        .filter(([,v])=>v&&v.uid===m.uid)
+        .map(([k])=>`№${Number(k.replace('atk',''))+1}`);
+      if(slots.length)equippedWhere.push(`${pName} (${slots.join(', ')})`);
+    }
+    const usedBadge=equippedWhere.length?` · надета: ${equippedWhere.join('; ')}`:'';
+    return `<div class="inv-row move-clickable" data-open-move-modal="${m.uid}" role="button" tabindex="0" aria-label="Выбрать атаку ${tpl.name}">
       <div class="inv-meta">
         <b>${typeFx[tpl.type]?.icon||'⚔'} ${tpl.name} <span class="${rar.cls}">(${rar.label})</span></b>
         <small>${tpl.type} · Сила ×${mult.toFixed(2)} · ${effectLabels[tpl.effect]||'—'} · КД: ${tpl.maxCd} ход.${usedBadge}</small>
       </div>
       <div class="inv-actions">
-        <button type="button" class="smallbtn ${isCompared?'ok':''}" data-compare-move="${m.uid}">${isCompared?'Сравнивается':'Сравнить'}</button>
-        <button type="button" class="smallbtn ${isEquippedInSlot?'ok':'accent'}" data-apply-move="${m.uid}">${isEquippedInSlot?`В слоте №${slotNum} у ${targetPet.name}`:`В слот №${slotNum} · ${targetPet.name}`}</button>
+        <button type="button" class="smallbtn ${equippedWhere.length?'ok':'accent'}" data-open-move-modal="${m.uid}">Поставить питомцу →</button>
         <button type="button" class="smallbtn gold" data-salvage-move="${m.uid}">Разобрать (+${rar.salvage} ✨)</button>
       </div>
     </div>`;
@@ -2592,38 +2559,155 @@ $('owned-list').onclick=e=>{
   toast(`Выбран питомец: ${pets[state.picked].name}`);
 };
 
+let assignModalState={moveUid:null,step:1,petName:null};
+
+function closeMoveAssignModal(){
+  const dlg=$('move-assign-dialog');
+  if(!dlg)return;
+  if(typeof dlg.close==='function'&&dlg.open)dlg.close();
+  else dlg.removeAttribute('open');
+  assignModalState={moveUid:null,step:1,petName:null};
+}
+
+function renderMoveAssignModal(){
+  const dlg=$('move-assign-dialog');
+  if(!dlg)return;
+  const moveEntry=state.learnedMoves.find(x=>x.uid===assignModalState.moveUid);
+  if(!moveEntry){
+    closeMoveAssignModal();
+    return;
+  }
+  const tpl=getMoveTemplate(moveEntry.moveId);
+  const rar=rarities[moveEntry.rarity]||rarities.common;
+  const newMult=calcMoveMult(tpl,moveEntry.rarity);
+
+  $('move-modal-attack-info').innerHTML=`${typeFx[tpl.type]?.icon||'⚔'} <b>${tpl.name}</b> <span class="${rar.cls}">(${rar.label})</span> · ${tpl.type} · Сила ×${newMult.toFixed(2)} · ${effectLabels[tpl.effect]||'—'}`;
+
+  const p1=$('move-step-1-pill');
+  const p2=$('move-step-2-pill');
+  const backBtn=$('move-modal-back');
+  const body=$('move-modal-body');
+
+  if(assignModalState.step===1){
+    set('move-modal-title','1. Выбери питомца');
+    set('move-modal-hint','Шаг 1 из 2: нажми на питомца, которому хочешь заменить атаку');
+    p1.className='step-pill active';
+    p2.className='step-pill';
+    backBtn.hidden=true;
+
+    const ownedNames=Object.keys(state.owned);
+    body.innerHTML=`<div class="modal-pet-grid">${ownedNames.map(nm=>{
+      const pIdx=pets.findIndex(x=>x.name===nm);
+      const pObj=pets[pIdx];
+      const rec=state.owned[nm];
+      const customCnt=Object.values(rec?.customMoves||{}).filter(v=>v&&v.moveId).length;
+      return `<button type="button" class="modal-pet-card" data-modal-pick-pet="${nm}">
+        <span class="modal-pet-ava">${renderCreatureArt(pObj,false)}</span>
+        <span class="tile-text">
+          <span class="tile-title">${displayName({...pObj,l:rec?.level||1})}</span>
+          <span class="tile-detail">${pObj.type} · ${rec?.level||1} ур.${customCnt?` · замен: ${customCnt}`:''}</span>
+        </span>
+      </button>`;
+    }).join('')}</div>`;
+  }else{
+    const petName=assignModalState.petName;
+    const petObj=pets.find(x=>x.name===petName)||pets[state.picked];
+    const rec=state.owned[petObj.name];
+    const currentAttacks=buildPetAttacks(petObj,true);
+    const slotNames=['Базовый приём','Спецприём №1','Спецприём №2','Ультимативный приём'];
+
+    set('move-modal-title',`2. Выбери слот у ${petObj.name}`);
+    set('move-modal-hint','Шаг 2 из 2: нажми на слот атаки, который нужно заменить');
+    p1.className='step-pill done';
+    p2.className='step-pill active';
+    backBtn.hidden=false;
+
+    const stabNote=tpl.type===petObj.type?' · <span style="color:var(--green)">STAB ×1,2 с питомцем</span>':'';
+    body.innerHTML=`<div class="modal-slot-list">${currentAttacks.map((curAtk,idx)=>{
+      const slotKey=`atk${idx}`;
+      const isSameUid=rec?.customMoves?.[slotKey]?.uid===moveEntry.uid;
+      const delta=Number((newMult-curAtk.mult).toFixed(2));
+      const deltaStr=delta>0?`<span style="color:var(--green)">+${delta.toFixed(2)} к силе</span>`:delta<0?`<span style="color:var(--red)">${delta.toFixed(2)} к силе</span>`:'та же сила';
+      const curRarTag=curAtk.rarity?` (${rarities[curAtk.rarity]?.label||''})`:' (базовая)';
+      return `<button type="button" class="modal-slot-btn${isSameUid?' equipped':''}" data-modal-pick-slot="${slotKey}">
+        <div class="modal-slot-top">
+          <span>Слот №${idx+1} · ${slotNames[idx]}</span>
+          <span class="badge">${isSameUid?'Уже стоит здесь':'Заменить →'}</span>
+        </div>
+        <div class="modal-slot-sub">
+          Сейчас: <b>${typeFx[curAtk.type]?.icon||'⚔'} ${curAtk.name}</b>${curRarTag} · ${curAtk.type} · ×${curAtk.mult.toFixed(2)} · ${effectLabels[curAtk.effect]||'—'}<br>
+          Станет: <b>${typeFx[tpl.type]?.icon||'⚔'} ${tpl.name}</b> · ×${newMult.toFixed(2)} (${deltaStr}${stabNote})
+        </div>
+      </button>`;
+    }).join('')}</div>`;
+  }
+}
+
+function openMoveAssignModal(moveUid){
+  const found=state.learnedMoves.find(x=>x.uid===moveUid);
+  if(!found)return;
+  assignModalState={moveUid,step:1,petName:null};
+  renderMoveAssignModal();
+  const dlg=$('move-assign-dialog');
+  if(!dlg)return;
+  if(typeof dlg.showModal==='function'){
+    if(!dlg.open)dlg.showModal();
+  }else{
+    dlg.setAttribute('open','');
+  }
+}
+
+if($('move-modal-close'))$('move-modal-close').onclick=closeMoveAssignModal;
+if($('move-modal-back'))$('move-modal-back').onclick=()=>{
+  assignModalState.step=1;
+  assignModalState.petName=null;
+  renderMoveAssignModal();
+};
+if($('move-assign-dialog')){
+  $('move-assign-dialog').onclick=e=>{
+    if(e.target===$('move-assign-dialog')){
+      closeMoveAssignModal();
+      return;
+    }
+    const petBtn=e.target.closest('[data-modal-pick-pet]');
+    if(petBtn){
+      assignModalState.petName=petBtn.dataset.modalPickPet;
+      assignModalState.step=2;
+      renderMoveAssignModal();
+      return;
+    }
+    const slotBtn=e.target.closest('[data-modal-pick-slot]');
+    if(slotBtn){
+      const chosenSlot=slotBtn.dataset.modalPickSlot;
+      const petName=assignModalState.petName;
+      const found=state.learnedMoves.find(x=>x.uid===assignModalState.moveUid);
+      if(!found||!petName||!state.owned[petName])return;
+      if(!state.owned[petName].customMoves)state.owned[petName].customMoves={};
+      state.owned[petName].customMoves[chosenSlot]={uid:found.uid,moveId:found.moveId,rarity:found.rarity};
+      saveState();
+      renderAll();
+      const tpl=getMoveTemplate(found.moveId);
+      const slotNo=Number(chosenSlot.replace('atk',''))+1;
+      closeMoveAssignModal();
+      toast(`Атака «${tpl.name}» поставлена в слот №${slotNo} питомцу ${petName}`);
+    }
+  };
+}
+
 $('filter-move-type').onchange=renderTabsData;
 $('filter-move-search').oninput=renderTabsData;
-if($('target-move-pet'))$('target-move-pet').onchange=renderTabsData;
-if($('target-move-slot'))$('target-move-slot').onchange=renderTabsData;
+
+$('panel-bag').onkeydown=e=>{
+  if(e.key==='Enter'||e.key===' '){
+    const row=e.target.closest('[data-open-move-modal]');
+    if(row&&!e.target.closest('button')){
+      e.preventDefault();
+      openMoveAssignModal(row.dataset.openMoveModal);
+    }
+  }
+};
 
 $('panel-bag').onclick=e=>{
-  const cmpBtn=e.target.closest('[data-compare-move]');
-  if(cmpBtn){
-    previewMoveUid=cmpBtn.dataset.compareMove;
-    renderTabsData();
-    return;
-  }
-  const applyBtn=e.target.closest('[data-apply-move]');
-  if(applyBtn){
-    const uid=applyBtn.dataset.applyMove;
-    const found=state.learnedMoves.find(x=>x.uid===uid);
-    if(!found)return;
-    const chosenPetIdx=Number($('target-move-pet')?.value);
-    const targetPet=(Number.isInteger(chosenPetIdx)&&chosenPetIdx>=0&&chosenPetIdx<pets.length&&state.owned[pets[chosenPetIdx].name])
-      ?pets[chosenPetIdx]
-      :pets[state.picked];
-    const chosenSlot=['atk0','atk1','atk2','atk3'].includes($('target-move-slot')?.value)?$('target-move-slot').value:'atk1';
-    if(!state.owned[targetPet.name])state.owned[targetPet.name]={level:1,xp:0,customMoves:{}};
-    if(!state.owned[targetPet.name].customMoves)state.owned[targetPet.name].customMoves={};
-    state.owned[targetPet.name].customMoves[chosenSlot]={uid:found.uid,moveId:found.moveId,rarity:found.rarity};
-    saveState();
-    renderAll();
-    const tpl=getMoveTemplate(found.moveId);
-    const slotNo=Number(chosenSlot.replace('atk',''))+1;
-    toast(`Атака «${tpl.name}» поставлена в слот №${slotNo} питомцу ${targetPet.name}`);
-    return;
-  }
   const salMoveBtn=e.target.closest('[data-salvage-move]');
   if(salMoveBtn){
     const uid=salMoveBtn.dataset.salvageMove;
@@ -2643,6 +2727,11 @@ $('panel-bag').onclick=e=>{
     saveState();
     renderAll();
     toast(`Атака разобрана: +${gain} ✨ искр.`);
+    return;
+  }
+  const openMoveEl=e.target.closest('[data-open-move-modal]');
+  if(openMoveEl){
+    openMoveAssignModal(openMoveEl.dataset.openMoveModal);
     return;
   }
   const scrBtn=e.target.closest('[data-equip-scroll]');
