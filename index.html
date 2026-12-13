@@ -528,6 +528,12 @@ h3{font-size:15px;letter-spacing:-.015em}
             <div style="font-size:15px;font-weight:900;color:#fff">Поиск соперника в мультиплеере...</div>
             <div class="mp-timer" id="mp-queue-timer">30 с</div>
             <div class="sub" id="mp-queue-sub" style="max-width:340px">Ожидаем игрока, который тоже зашёл в режим «Мультиплеер». Уровень будет выровнен автоматически.</div>
+            
+            <label class="sub" style="width:100%;max-width:340px;text-align:left;margin-top:2px">
+              URL ретранслятора событий (опционально)
+              <input type="url" id="mp-relay-input" class="lab" placeholder="https://.../trigger" style="margin-top:4px;padding:6px 8px;font-size:12px">
+            </label>
+
             <button type="button" class="smallbtn" id="mp-cancel-queue" style="margin-top:4px">Отменить поиск</button>
           </div>
           <div id="reward-banner" class="reward-banner" role="status" aria-live="polite" hidden></div>
@@ -1642,6 +1648,48 @@ const mpState={
   pendingMyMove:null,
   pendingOppMove:null
 };
+
+
+const APINATOR_APP_KEY='app_371dae6cc706b973eee5237dd1a0cc80f357f6f9';
+const APINATOR_CLUSTER='eu';
+const MP_LOBBY_CHANNEL='telemon-lobby-eu';
+const MP_RELAY_URL_KEY='telemon_mp_relay_url_v1';
+
+function getMpRelayUrl(){
+  try{return String(localStorage.getItem(MP_RELAY_URL_KEY)||'').trim()}catch{return ''}
+}
+
+function setMpRelayUrl(url){
+  try{localStorage.setItem(MP_RELAY_URL_KEY,String(url||'').trim())}catch{}
+}
+
+function publishMpEvent(eventName, payload){
+  if(mpChannel){
+    try{mpChannel.postMessage({type:eventName,...payload})}catch{}
+  }
+  const relayUrl=getMpRelayUrl();
+  if(relayUrl){
+    try{
+      fetch(relayUrl,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({
+          channel:MP_LOBBY_CHANNEL,
+          cluster:APINATOR_CLUSTER,
+          appKey:APINATOR_APP_KEY,
+          event:eventName,
+          data:payload
+        })
+      }).catch(()=>{});
+    }catch{}
+  }
+}
+
+window.mpState=mpState;
+window.MP_CLIENT_ID=MP_CLIENT_ID;
+window.publishMpEvent=publishMpEvent;
+window.getMpRelayUrl=getMpRelayUrl;
+window.setMpRelayUrl=setMpRelayUrl;
 
 const randomPlayerNicknames=[
   'Алексей_77','KiraStar','МаксВейв','ShadowFox','Лиза_Play',
@@ -3550,6 +3598,19 @@ if($('gh-open')&&ghDialog){
   }catch{}
 })();
 
+
+window.tryMatchmakingTick=tryMatchmakingTick;
+window.launchMpMatchWithLivePlayer=launchMpMatchWithLivePlayer;
+window.resolveLiveMpTurnIfReady=resolveLiveMpTurnIfReady;
+window.stopTurnTimer=stopTurnTimer;
+window.displayName=displayName;
+window.grantXp=grantXp;
+window.log=log;
+window.render=render;
+window.saveState=saveState;
+Object.defineProperty(window,'F',{get:()=>F});
+Object.defineProperty(window,'state',{get:()=>state});
+
 populateMoveTypeFilter();
 showTypes();
 saveState();
@@ -3557,5 +3618,59 @@ $('level').value=getPlayerLevel();
 rollEncounter(false);
 renderAll();
 </script>
+
+<script>
+(function initMpRelayUi(){
+  const inp=document.getElementById('mp-relay-input');
+  if(!inp)return;
+  inp.value=getMpRelayUrl();
+  inp.addEventListener('change',()=>setMpRelayUrl(inp.value));
+})();
+</script>
+<script type="module">
+import { ApinatorClient } from 'https://esm.sh/@apinator/client';
+try{
+  const client=new ApinatorClient({
+    appKey:'app_371dae6cc706b973eee5237dd1a0cc80f357f6f9',
+    cluster:'eu'
+  });
+  client.connect();
+  const ch=client.subscribe('telemon-lobby-eu');
+  ch.bind('mp_seeking',(data)=>{
+    if(window.mpState?.searching&&data?.player&&data.player.clientId!==window.MP_CLIENT_ID){
+      window.tryMatchmakingTick?.();
+    }
+  });
+  ch.bind('mp_matched',(data)=>{
+    const r=data?.room;
+    if(!window.mpState?.searching||!r)return;
+    if(r.host?.clientId===window.MP_CLIENT_ID)window.launchMpMatchWithLivePlayer?.(r,true);
+    else if(r.guest?.clientId===window.MP_CLIENT_ID)window.launchMpMatchWithLivePlayer?.(r,false);
+  });
+  ch.bind('mp_move',(data)=>{
+    if(!data||data.from===window.MP_CLIENT_ID)return;
+    if(window.F&&window.F.isLiveMp&&data.roomId===window.mpState?.roomId&&data.turn===window.F.turn+1){
+      window.mpState.pendingOppMove=data.move;
+      window.resolveLiveMpTurnIfReady?.();
+    }
+  });
+  ch.bind('mp_leave',(data)=>{
+    if(!data||data.from===window.MP_CLIENT_ID)return;
+    if(window.F&&window.F.isLiveMp&&data.roomId===window.mpState?.roomId&&!window.F.end){
+      window.stopTurnTimer?.();
+      window.F.end='win';
+      window.F.rewarded=true;
+      const sparks=110;
+      window.state.sparks+=sparks;
+      const xpNote=`${window.displayName(window.F.a)}${window.grantXp(window.F.a.name,32)}`;
+      window.F.rewardSummary=`🏆 Соперник покинул бой! +${sparks} ✨ искр · ${xpNote}`;
+      window.saveState?.();
+      window.log?.(window.F,'Соперник вышел из мультиплеера — вам засчитана победа!');
+      window.render?.();
+    }
+  });
+}catch{}
+</script>
+
 </body>
 </html>
