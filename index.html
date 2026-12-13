@@ -561,7 +561,20 @@ h3{font-size:15px;letter-spacing:-.015em}
           <span class="badge" id="bag-total">0 предметов</span>
         </div>
         <div class="section-body">
-          <p class="sub">Выбитые из ящиков атаки применяются к выбранному питомцу на арене (заменяют его спецприём №2 в бою и усиливаются с редкостью).</p>
+          <p class="sub">Выбирай <b>питомца</b> и <b>слот атаки (№1–№4)</b>, вместо которого ставишь выбитый приём. У каждого питомца можно настроить любой из 4 слотов независимо.</p>
+          <div class="filter-bar" style="background:#201d2b;border:1px solid #393148;border-radius:12px;padding:10px">
+            <label class="sub" style="flex:1;min-width:180px">Кому ставим атаку
+              <select id="target-move-pet" class="lab" style="margin-top:4px"></select>
+            </label>
+            <label class="sub" style="flex:1;min-width:180px">Какой слот заменяем
+              <select id="target-move-slot" class="lab" style="margin-top:4px">
+                <option value="atk0">Слот №1 (базовый приём)</option>
+                <option value="atk1" selected>Слот №2 (спецприём №1)</option>
+                <option value="atk2">Слот №3 (спецприём №2)</option>
+                <option value="atk3">Слот №4 (ультимативный приём)</option>
+              </select>
+            </label>
+          </div>
           <h3>Выбитые атаки (100 видов на каждый тип)</h3>
           <div class="filter-bar">
             <select id="filter-move-type" class="lab" aria-label="Фильтр атак по типу">
@@ -1138,7 +1151,7 @@ function defaultState(){
     sparks:160,
     picked:0,
     bossTeam:[0],
-    owned:{'Уголёк':{level:1,xp:0,customMove:null}},
+    owned:{'Уголёк':{level:1,xp:0,customMoves:{}}},
     equippedScroll:null,
     equippedTalisman:null,
     items:[],
@@ -1160,10 +1173,26 @@ function normalizeState(parsed){
     const rec=v&&typeof v==='object'?v:{};
     const lvl=Math.min(50,Math.max(1,Math.trunc(Number(rec.level))||1));
     const xp=Math.max(0,Math.trunc(Number(rec.xp))||0);
-    const customMove=rec.customMove&&typeof rec.customMove==='object'&&rec.customMove.moveId
-      ?{uid:String(rec.customMove.uid||''),moveId:String(rec.customMove.moveId),rarity:String(rec.customMove.rarity||'common')}
-      :null;
-    owned[k]={level:lvl,xp,customMove};
+    const customMoves={};
+    const rawMap=rec.customMoves&&typeof rec.customMoves==='object'?rec.customMoves:null;
+    if(rawMap){
+      for(const [slotKey,slotVal] of Object.entries(rawMap)){
+        if(['atk0','atk1','atk2','atk3'].includes(slotKey)&&slotVal&&typeof slotVal==='object'&&slotVal.moveId){
+          customMoves[slotKey]={
+            uid:String(slotVal.uid||''),
+            moveId:String(slotVal.moveId),
+            rarity:rarities[slotVal.rarity]?String(slotVal.rarity):'common'
+          };
+        }
+      }
+    }else if(rec.customMove&&typeof rec.customMove==='object'&&rec.customMove.moveId){
+      customMoves.atk1={
+        uid:String(rec.customMove.uid||''),
+        moveId:String(rec.customMove.moveId),
+        rarity:rarities[rec.customMove.rarity]?String(rec.customMove.rarity):'common'
+      };
+    }
+    owned[k]={level:lvl,xp,customMoves};
   }
   if(!Object.keys(owned).length)owned['Уголёк']={level:1,xp:0,customMove:null};
   const validTeam=Array.isArray(src.bossTeam)
@@ -1527,19 +1556,25 @@ function buildPetAttacks(petObj, isPlayer){
   const baseAttacks=petObj.attacks.map(a=>({...a}));
   if(!isPlayer)return baseAttacks;
   const rec=state.owned[petObj.name];
-  const cm=rec?.customMove;
-  if(!cm)return baseAttacks;
-  const tpl=getMoveTemplate(cm.moveId);
-  const mult=calcMoveMult(tpl, cm.rarity);
-  baseAttacks[1]={
-    id:'atk1',
-    name:tpl.name,
-    type:tpl.type,
-    mult,
-    maxCd:tpl.maxCd,
-    effect:tpl.effect,
-    rarity:cm.rarity
-  };
+  const cmMap=rec?.customMoves;
+  if(!cmMap||typeof cmMap!=='object')return baseAttacks;
+  for(const [slotKey, cm] of Object.entries(cmMap)){
+    if(!cm||!cm.moveId)continue;
+    const slotIdx=Number(String(slotKey).replace('atk',''));
+    if(!Number.isInteger(slotIdx)||slotIdx<0||slotIdx>=baseAttacks.length)continue;
+    const tpl=getMoveTemplate(cm.moveId);
+    const mult=calcMoveMult(tpl, cm.rarity);
+    baseAttacks[slotIdx]={
+      id:`atk${slotIdx}`,
+      name:tpl.name,
+      type:tpl.type,
+      mult,
+      maxCd:tpl.maxCd,
+      effect:tpl.effect,
+      rarity:cm.rarity,
+      replaced:true
+    };
+  }
   return baseAttacks;
 }
 
@@ -2162,8 +2197,28 @@ function renderTabsData(){
 
   const scr=getEquippedScroll(activePet);
   const tal=getEquippedTalisman();
-  const cmName=activeRec?.customMove?getMoveTemplate(activeRec.customMove.moveId).name:'базовая';
-  set('equip-hint',`Атака №2: ${cmName} · Свиток: ${scr?`${scr.icon} ${scr.name}`:'нет'} · Талисман: ${tal?`${tal.icon} ${tal.name}`:'нет'}`);
+  const activeCustomSlots=Object.entries(activeRec?.customMoves||{}).filter(([,v])=>v&&v.moveId);
+  const cmSummary=activeCustomSlots.length
+    ?activeCustomSlots.map(([k,v])=>`#${Number(k.replace('atk',''))+1}: ${getMoveTemplate(v.moveId).name}`).join(', ')
+    :'базовые (№1–№4)';
+  set('equip-hint',`Атаки: ${cmSummary} · Свиток: ${scr?`${scr.icon} ${scr.name}`:'нет'} · Талисман: ${tal?`${tal.icon} ${tal.name}`:'нет'}`);
+
+  const petSel=$('target-move-pet');
+  if(petSel){
+    const prevVal=petSel.value;
+    petSel.innerHTML=ownedNames.map(nm=>{
+      const pIdx=pets.findIndex(x=>x.name===nm);
+      const pObj=pets[pIdx];
+      const pRec=state.owned[nm];
+      const mark=pIdx===state.picked?' (на арене)':'';
+      return `<option value="${pIdx}">${pObj.icon} ${nm} · ${pRec?.level||1} ур.${mark}</option>`;
+    }).join('');
+    if(prevVal&&[...petSel.options].some(o=>o.value===prevVal)){
+      petSel.value=prevVal;
+    }else{
+      petSel.value=String(state.picked);
+    }
+  }
   set('reward-hint',raid()?'Победа над боссом: от 120 ✨ · без лимитов':'Победа в дуэли: 90 ✨ · Ничья: 35 ✨ · Поражение: 25 ✨');
 
   $('owned-list').innerHTML=ownedNames.map(nameStr=>{
@@ -2171,8 +2226,9 @@ function renderTabsData(){
     const p=pets[idx];
     const rec=state.owned[nameStr];
     const isSel=idx===state.picked;
-    const cmInfo=rec.customMove
-      ?` · Атака №2: ${getMoveTemplate(rec.customMove.moveId).name} (${rarities[rec.customMove.rarity]?.label||''})`
+    const cmEntries=Object.entries(rec.customMoves||{}).filter(([,v])=>v&&v.moveId);
+    const cmInfo=cmEntries.length
+      ?' · Замены: '+cmEntries.map(([sKey,v])=>`№${Number(sKey.replace('atk',''))+1} → ${getMoveTemplate(v.moveId).name} (${rarities[v.rarity]?.label||''})`).join('; ')
       :'';
     return `<div class="inv-row">
       <div class="inv-avatar">${renderCreatureArt(p,false)}</div>
@@ -2181,7 +2237,7 @@ function renderTabsData(){
         <small>${p.type} · ${p.role} · Опыт: ${rec.level>=50?'MAX':`${rec.xp}/${xpNeeded(rec.level)}`}${cmInfo}</small>
       </div>
       <div class="inv-actions">
-        ${rec.customMove?`<button type="button" class="smallbtn" data-clear-pet-move="${idx}">Сбросить атаку</button>`:''}
+        ${cmEntries.length?`<button type="button" class="smallbtn" data-clear-pet-move="${idx}">Сбросить замены</button>`:''}
         <button type="button" class="smallbtn ${isSel?'ok':'accent'}" data-pick-pet="${idx}">${isSel?'На арене':'На арену'}</button>
       </div>
     </div>`;
@@ -2200,18 +2256,30 @@ function renderTabsData(){
     return true;
   });
 
+  const chosenPetIdx=Number($('target-move-pet')?.value);
+  const targetPet=(Number.isInteger(chosenPetIdx)&&chosenPetIdx>=0&&chosenPetIdx<pets.length&&state.owned[pets[chosenPetIdx].name])
+    ?pets[chosenPetIdx]
+    :activePet;
+  const targetRec=state.owned[targetPet.name];
+  const chosenSlot=$('target-move-slot')?.value||'atk1';
+  const slotNum=Number(chosenSlot.replace('atk',''))+1;
+
   $('moves-list').innerHTML=filteredMoves.length?filteredMoves.map(m=>{
     const tpl=getMoveTemplate(m.moveId);
     const rar=rarities[m.rarity]||rarities.common;
     const mult=calcMoveMult(tpl,m.rarity);
-    const isEquipped=activeRec?.customMove?.uid===m.uid;
+    const isEquippedInSlot=targetRec?.customMoves?.[chosenSlot]?.uid===m.uid;
+    const usedSlots=Object.entries(targetRec?.customMoves||{})
+      .filter(([,v])=>v&&v.uid===m.uid)
+      .map(([k])=>`№${Number(k.replace('atk',''))+1}`);
+    const usedBadge=usedSlots.length?` · стоит в слоте ${usedSlots.join(', ')} у ${targetPet.name}`:'';
     return `<div class="inv-row">
       <div class="inv-meta">
         <b>${typeFx[tpl.type]?.icon||'⚔'} ${tpl.name} <span class="${rar.cls}">(${rar.label})</span></b>
-        <small>${tpl.type} · Сила ×${mult.toFixed(2)} · ${effectLabels[tpl.effect]||'—'} · КД: ${tpl.maxCd} ход.</small>
+        <small>${tpl.type} · Сила ×${mult.toFixed(2)} · ${effectLabels[tpl.effect]||'—'} · КД: ${tpl.maxCd} ход.${usedBadge}</small>
       </div>
       <div class="inv-actions">
-        <button type="button" class="smallbtn ${isEquipped?'ok':'accent'}" data-apply-move="${m.uid}">${isEquipped?'Применена к '+activePet.name:'Применить к '+activePet.name}</button>
+        <button type="button" class="smallbtn ${isEquippedInSlot?'ok':'accent'}" data-apply-move="${m.uid}">${isEquippedInSlot?`В слоте №${slotNum} у ${targetPet.name}`:`В слот №${slotNum} · ${targetPet.name}`}</button>
         <button type="button" class="smallbtn gold" data-salvage-move="${m.uid}">Разобрать (+${rar.salvage} ✨)</button>
       </div>
     </div>`;
@@ -2257,7 +2325,7 @@ function renderTabsData(){
 function renderMoveButtons(fighter, live){
   const attackBtns=fighter.attacks.map((atk,i)=>{
     const icon=typeFx[atk.type]?.icon||'⚔';
-    const rarTag=atk.rarity?` · ${rarities[atk.rarity]?.label||''}`:'';
+    const rarTag=atk.rarity?` · ${rarities[atk.rarity]?.label||''}`:(atk.replaced?' · заменена':'');
     const subText=`${atk.type} · ×${atk.mult.toFixed(2)}${rarTag} · без задержки · кл. ${i+1}`;
     return `<button type="button" class="action" data-move="atk${i}" ${!live||animating?'disabled':''}>${icon} ${atk.name}<small>${subText}</small></button>`;
   }).join('');
@@ -2402,10 +2470,10 @@ $('owned-list').onclick=e=>{
     const idx=Number(clearBtn.dataset.clearPetMove);
     const pName=pets[idx]?.name;
     if(pName&&state.owned[pName]){
-      state.owned[pName].customMove=null;
+      state.owned[pName].customMoves={};
       saveState();
       renderAll();
-      toast(`Атака питомца ${pName} возвращена к базовой`);
+      toast(`Все заменённые атаки питомца ${pName} возвращены к базовым`);
     }
     return;
   }
@@ -2420,6 +2488,8 @@ $('owned-list').onclick=e=>{
 
 $('filter-move-type').onchange=renderTabsData;
 $('filter-move-search').oninput=renderTabsData;
+if($('target-move-pet'))$('target-move-pet').onchange=renderTabsData;
+if($('target-move-slot'))$('target-move-slot').onchange=renderTabsData;
 
 $('panel-bag').onclick=e=>{
   const applyBtn=e.target.closest('[data-apply-move]');
@@ -2427,13 +2497,19 @@ $('panel-bag').onclick=e=>{
     const uid=applyBtn.dataset.applyMove;
     const found=state.learnedMoves.find(x=>x.uid===uid);
     if(!found)return;
-    const activePet=pets[state.picked];
-    if(!state.owned[activePet.name])state.owned[activePet.name]={level:1,xp:0,customMove:null};
-    state.owned[activePet.name].customMove={uid:found.uid,moveId:found.moveId,rarity:found.rarity};
+    const chosenPetIdx=Number($('target-move-pet')?.value);
+    const targetPet=(Number.isInteger(chosenPetIdx)&&chosenPetIdx>=0&&chosenPetIdx<pets.length&&state.owned[pets[chosenPetIdx].name])
+      ?pets[chosenPetIdx]
+      :pets[state.picked];
+    const chosenSlot=['atk0','atk1','atk2','atk3'].includes($('target-move-slot')?.value)?$('target-move-slot').value:'atk1';
+    if(!state.owned[targetPet.name])state.owned[targetPet.name]={level:1,xp:0,customMoves:{}};
+    if(!state.owned[targetPet.name].customMoves)state.owned[targetPet.name].customMoves={};
+    state.owned[targetPet.name].customMoves[chosenSlot]={uid:found.uid,moveId:found.moveId,rarity:found.rarity};
     saveState();
     renderAll();
     const tpl=getMoveTemplate(found.moveId);
-    toast(`Атака «${tpl.name}» применена к ${activePet.name}`);
+    const slotNo=Number(chosenSlot.replace('atk',''))+1;
+    toast(`Атака «${tpl.name}» поставлена в слот №${slotNo} питомцу ${targetPet.name}`);
     return;
   }
   const salMoveBtn=e.target.closest('[data-salvage-move]');
@@ -2443,7 +2519,11 @@ $('panel-bag').onclick=e=>{
     if(idx===-1)return;
     const item=state.learnedMoves[idx];
     for(const rec of Object.values(state.owned)){
-      if(rec.customMove?.uid===uid)rec.customMove=null;
+      if(rec.customMoves&&typeof rec.customMoves==='object'){
+        for(const [sKey,sVal] of Object.entries(rec.customMoves)){
+          if(sVal?.uid===uid)delete rec.customMoves[sKey];
+        }
+      }
     }
     const gain=(rarities[item.rarity]||rarities.common).salvage;
     state.learnedMoves.splice(idx,1);
