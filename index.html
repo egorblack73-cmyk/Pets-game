@@ -316,6 +316,21 @@ h3{font-size:15px;letter-spacing:-.015em}
 .config label select,.config label input{margin-top:3px}
 .match-pill{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border:1px solid #483963;background:#231d33;border-radius:10px;font-size:12.5px;font-weight:800}
 .match-pill span{color:var(--muted);font-size:11px;font-weight:700}
+.mp-queue-box{
+  position:absolute;inset:0;z-index:6;
+  background:rgba(14,12,24,.91);backdrop-filter:blur(6px);
+  display:grid;place-content:center;justify-items:center;gap:10px;
+  padding:18px;text-align:center
+}
+.mp-spinner{
+  width:42px;height:42px;border-radius:50%;
+  border:3.5px solid #3f325c;border-top-color:#c3aaff;
+  animation:mpSpin .85s linear infinite
+}
+@keyframes mpSpin{to{transform:rotate(360deg)}}
+.mp-timer{font-size:24px;font-weight:950;color:#ffd384;font-variant-numeric:tabular-nums}
+.mp-badge-bot{border-color:#ffd384;color:#ffd384;background:#2f2518}
+.mp-badge-live{border-color:#9beaac;color:#9beaac;background:#192e22}
 .journal{list-style:none;padding:0 12px 11px;margin:0;font-size:12px;color:#d7cce9;max-height:185px;overflow:auto;line-height:1.36}
 .journal li{border-top:1px solid #393148;padding:6px 0}
 .meta-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:0 12px 12px}
@@ -464,6 +479,7 @@ h3{font-size:15px;letter-spacing:-.015em}
             <select id="mode" class="lab">
               <option value="raid">🐲 Против босса (соло)</option>
               <option value="duel">⚔ Дуэль против бота</option>
+              <option value="multiplayer">🌐 Мультиплеер (поиск 30с)</option>
             </select>
           </label>
           <label>Текущий соперник
@@ -507,6 +523,13 @@ h3{font-size:15px;letter-spacing:-.015em}
             <b id="name-b"></b>
           </div>
           <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
+          <div class="mp-queue-box" id="mp-queue-box" hidden>
+            <div class="mp-spinner" aria-hidden="true"></div>
+            <div style="font-size:15px;font-weight:900;color:#fff">Поиск соперника в мультиплеере...</div>
+            <div class="mp-timer" id="mp-queue-timer">30 с</div>
+            <div class="sub" id="mp-queue-sub" style="max-width:340px">Ожидаем игрока, который тоже зашёл в режим «Мультиплеер». Уровень будет выровнен автоматически.</div>
+            <button type="button" class="smallbtn" id="mp-cancel-queue" style="margin-top:4px">Отменить поиск</button>
+          </div>
           <div id="reward-banner" class="reward-banner" role="status" aria-live="polite" hidden></div>
           <div id="callout" class="callout" role="status" aria-live="polite"></div>
         </div>
@@ -1594,6 +1617,432 @@ function toast(msg){
 
 const asLevel=id=>Math.min(50,Math.max(1,Math.trunc(Number($(id).value))||1));
 const raid=()=>$('mode').value==='raid';
+const isMultiplayer=()=>$('mode').value==='multiplayer';
+
+const MP_QUEUE_KEY='telemon_mp_queue_v1';
+const MP_ROOM_PREFIX='telemon_mp_room_v1_';
+const MP_CLIENT_ID='plr_'+Math.random().toString(36).slice(2,10);
+const MP_SEARCH_SEC=30;
+let mpChannel=null;
+try{if(typeof BroadcastChannel!=='undefined')mpChannel=new BroadcastChannel('telemon_mp_bus_v1')}catch{}
+
+const mpState={
+  searching:false,
+  secondsLeft:MP_SEARCH_SEC,
+  timerId:null,
+  pollId:null,
+  roomId:null,
+  role:null,
+  opponentName:null,
+  opponentPet:null,
+  equalizedLevel:1,
+  isBotControlled:false,
+  waitingOpponentMove:false,
+  pendingMyMove:null,
+  pendingOppMove:null
+};
+
+const randomPlayerNicknames=[
+  'Алексей_77','KiraStar','МаксВейв','ShadowFox','Лиза_Play',
+  'DimaPro','АртёмКрит','NikaSky','Vortex99','Соня_Лаб',
+  'TimaStorm','Егор_2026','MilaMoon','RikoZen','Даня_Вольт'
+];
+
+function buildPlayerSnapshot(){
+  const pObj=pets[state.picked];
+  const lvl=getPlayerLevel();
+  const customMoves=state.owned[pObj.name]?.customMoves||{};
+  return {
+    clientId:MP_CLIENT_ID,
+    nick:`Игрок #${MP_CLIENT_ID.slice(-4).toUpperCase()}`,
+    petIndex:state.picked,
+    petName:pObj.name,
+    level:lvl,
+    customMoves,
+    talisman:state.equippedTalisman,
+    scroll:state.equippedScroll,
+    ts:Date.now()
+  };
+}
+
+function stopMpSearch(){
+  clearInterval(mpState.timerId);
+  clearInterval(mpState.pollId);
+  mpState.timerId=null;
+  mpState.pollId=null;
+  mpState.searching=false;
+  const box=$('mp-queue-box');
+  if(box)box.hidden=true;
+  try{
+    const q=tryParseJson(localStorage.getItem(MP_QUEUE_KEY));
+    if(q&&q.clientId===MP_CLIENT_ID)localStorage.removeItem(MP_QUEUE_KEY);
+  }catch{}
+}
+
+function leaveMpRoom(){
+  if(mpState.roomId){
+    try{
+      if(mpChannel)mpChannel.postMessage({type:'mp_leave',roomId:mpState.roomId,from:MP_CLIENT_ID});
+      localStorage.removeItem(MP_ROOM_PREFIX+mpState.roomId);
+    }catch{}
+  }
+  mpState.roomId=null;
+  mpState.role=null;
+  mpState.opponentName=null;
+  mpState.opponentPet=null;
+  mpState.isBotControlled=false;
+  mpState.waitingOpponentMove=false;
+  mpState.pendingMyMove=null;
+  mpState.pendingOppMove=null;
+}
+
+function makeCustomEnemyFighter(petObj, eqLevel, customMoves){
+  const clonePet={...petObj,attacks:petObj.attacks.map(a=>({...a}))};
+  if(customMoves&&typeof customMoves==='object'){
+    for(const [slotKey,cm] of Object.entries(customMoves)){
+      if(!cm||!cm.moveId)continue;
+      const idx=Number(String(slotKey).replace('atk',''));
+      if(!Number.isInteger(idx)||idx<0||idx>=clonePet.attacks.length)continue;
+      const tpl=getMoveTemplate(cm.moveId);
+      const mult=calcMoveMult(tpl,cm.rarity);
+      clonePet.attacks[idx]={
+        id:`atk${idx}`,name:tpl.name,type:tpl.type,mult,
+        maxCd:tpl.maxCd,effect:tpl.effect,rarity:cm.rarity,replaced:true
+      };
+    }
+  }
+  return make(clonePet,eqLevel,false);
+}
+
+function generateRandomBotPlayer(myLevel){
+  const pool=pets.filter((_,i)=>i!==state.picked);
+  const randPet=pool[Math.floor(Math.random()*pool.length)]||pets[0];
+  const randNick=randomPlayerNicknames[Math.floor(Math.random()*randomPlayerNicknames.length)];
+  const customMoves={};
+  if(Math.random()<0.75){
+    const slotKey=['atk1','atk2','atk3'][Math.floor(Math.random()*3)];
+    const sameTypeMoves=moveTemplatesByType[randPet.type]||allMoveTemplates;
+    const tpl=sameTypeMoves[Math.floor(Math.random()*sameTypeMoves.length)];
+    const rar=['common','rare','epic'][Math.floor(Math.random()*3)];
+    customMoves[slotKey]={moveId:tpl.id,rarity:rar};
+  }
+  return {
+    nick:randNick,
+    pet:randPet,
+    level:myLevel,
+    customMoves
+  };
+}
+
+function launchMpMatchWithLivePlayer(roomData, amHost){
+  stopMpSearch();
+  const oppSnap=amHost?roomData.guest:roomData.host;
+  const eqLevel=roomData.equalizedLevel;
+
+  mpState.roomId=roomData.roomId;
+  mpState.role=amHost?'host':'guest';
+  mpState.opponentName=oppSnap.nick;
+  mpState.opponentPet=pets[oppSnap.petIndex]||pets.find(p=>p.name===oppSnap.petName)||pets[0];
+  mpState.equalizedLevel=eqLevel;
+  mpState.isBotControlled=false;
+  mpState.waitingOpponentMove=false;
+  mpState.pendingMyMove=null;
+  mpState.pendingOppMove=null;
+
+  const myPet=pets[state.picked];
+  const oppPet=mpState.opponentPet;
+  currentEncounter={
+    mode:'multiplayer',
+    enemy:oppPet,
+    enemyLevel:eqLevel,
+    mpLabel:`${oppSnap.nick} (${oppPet.name})`,
+    isBotControlled:false
+  };
+
+  F=battle(myPet,oppPet,eqLevel,eqLevel,false);
+  F.a=make(myPet,eqLevel,true);
+  F.b=makeCustomEnemyFighter(oppPet,eqLevel,oppSnap.customMoves);
+  F.isLiveMp=true;
+  F.mpSeed=roomData.seed||12345;
+  log(F,`🌐 Соперник найден: ${oppSnap.nick} (${oppPet.name})! Уровни выровнены до ${eqLevel} ур.`);
+  animating=false;
+  $('fx-layer').innerHTML='';
+  render();
+  resetTurnTimer();
+  toast(`🌐 Игрок найден: ${oppSnap.nick}! Уровень выровнен до ${eqLevel} ур.`);
+}
+
+function launchMpMatchWithBotFallback(){
+  stopMpSearch();
+  const myPet=pets[state.picked];
+  const myLevel=getPlayerLevel();
+  const botPlayer=generateRandomBotPlayer(myLevel);
+
+  mpState.roomId=null;
+  mpState.role='bot';
+  mpState.opponentName=botPlayer.nick;
+  mpState.opponentPet=botPlayer.pet;
+  mpState.equalizedLevel=myLevel;
+  mpState.isBotControlled=true;
+  mpState.waitingOpponentMove=false;
+
+  currentEncounter={
+    mode:'multiplayer',
+    enemy:botPlayer.pet,
+    enemyLevel:myLevel,
+    mpLabel:`${botPlayer.nick} · Игрок под управлением бота`,
+    isBotControlled:true
+  };
+
+  F=battle(myPet,botPlayer.pet,myLevel,myLevel,false);
+  F.a=make(myPet,myLevel,true);
+  F.b=makeCustomEnemyFighter(botPlayer.pet,myLevel,botPlayer.customMoves);
+  F.isLiveMp=false;
+  log(F,`⏱ За 30 секунд соперник не нашёлся. Игрок под управлением бота — используется персонаж случайного игрока ${botPlayer.nick} (${botPlayer.pet.name}), уровень выровнен: ${myLevel} ур.`);
+  animating=false;
+  $('fx-layer').innerHTML='';
+  render();
+  resetTurnTimer();
+  toast(`🤖 Соперник не найден за 30с: игрок под управлением бота (${botPlayer.nick} — ${botPlayer.pet.name})`);
+}
+
+function tryMatchmakingTick(){
+  if(!mpState.searching)return;
+  const now=Date.now();
+  const mySnap=buildPlayerSnapshot();
+
+  try{
+    const rawQ=tryParseJson(localStorage.getItem(MP_QUEUE_KEY));
+    if(rawQ&&rawQ.matchedRoomId&&(rawQ.host?.clientId===MP_CLIENT_ID||rawQ.guest?.clientId===MP_CLIENT_ID)){
+      const room=tryParseJson(localStorage.getItem(MP_ROOM_PREFIX+rawQ.matchedRoomId));
+      if(room){
+        localStorage.removeItem(MP_QUEUE_KEY);
+        launchMpMatchWithLivePlayer(room,room.host.clientId===MP_CLIENT_ID);
+        return;
+      }
+    }
+    if(rawQ&&rawQ.clientId&&rawQ.clientId!==MP_CLIENT_ID&&!rawQ.matchedRoomId&&(now-rawQ.ts)<12000){
+      const eqLevel=Math.max(1,Math.min(50,Math.round((mySnap.level+rawQ.level)/2)));
+      const roomId='room_'+Math.random().toString(36).slice(2,10);
+      const roomData={
+        roomId,
+        seed:Math.floor(Math.random()*1000000)+1,
+        equalizedLevel:eqLevel,
+        host:rawQ,
+        guest:mySnap,
+        turns:{},
+        createdAt:now
+      };
+      localStorage.setItem(MP_ROOM_PREFIX+roomId,JSON.stringify(roomData));
+      localStorage.setItem(MP_QUEUE_KEY,JSON.stringify({
+        matchedRoomId:roomId,
+        host:rawQ,
+        guest:mySnap,
+        ts:now
+      }));
+      if(mpChannel)mpChannel.postMessage({type:'mp_matched',room:roomData});
+      launchMpMatchWithLivePlayer(roomData,false);
+      return;
+    }
+    localStorage.setItem(MP_QUEUE_KEY,JSON.stringify(mySnap));
+  }catch{}
+
+  if(mpChannel){
+    try{mpChannel.postMessage({type:'mp_seeking',player:mySnap})}catch{}
+  }
+}
+
+function startMultiplayerSearch(){
+  stopTurnTimer();
+  stopMpSearch();
+  leaveMpRoom();
+  F=null;
+  animating=false;
+  $('fx-layer').innerHTML='';
+
+  mpState.searching=true;
+  mpState.secondsLeft=MP_SEARCH_SEC;
+
+  const box=$('mp-queue-box');
+  if(box)box.hidden=false;
+  set('mp-queue-timer',`${mpState.secondsLeft} с`);
+  set('mp-queue-sub',`Ожидаем игрока, который тоже зашёл в «Мультиплеер» (30 с). Уровень будет выровнен автоматически.`);
+  render();
+
+  tryMatchmakingTick();
+  mpState.pollId=setInterval(tryMatchmakingTick,700);
+  mpState.timerId=setInterval(()=>{
+    if(!mpState.searching){
+      stopMpSearch();
+      return;
+    }
+    mpState.secondsLeft=Math.max(0,mpState.secondsLeft-1);
+    set('mp-queue-timer',`${mpState.secondsLeft} с`);
+    if(mpState.secondsLeft<=0){
+      launchMpMatchWithBotFallback();
+    }
+  },1000);
+}
+
+function seededRng(seed){
+  let s=(seed%2147483647)||1;
+  return ()=>{
+    s=(s*16807)%2147483647;
+    return (s-1)/2147483646;
+  };
+}
+
+async function resolveLiveMpTurnIfReady(){
+  if(!F||!F.isLiveMp||F.end||animating)return;
+  if(!mpState.pendingMyMove||!mpState.pendingOppMove)return;
+  const myMove=mpState.pendingMyMove;
+  const oppMove=mpState.pendingOppMove;
+  mpState.pendingMyMove=null;
+  mpState.pendingOppMove=null;
+  mpState.waitingOpponentMove=false;
+
+  const turnNo=F.turn+1;
+  const rng=seededRng((F.mpSeed||1)+turnNo*97);
+  const events=[];
+  const {a,b}=F;
+  F.turn++;
+  if(F.turn>36){
+    F.end='draw';
+  }else{
+    a.hide=myMove==='hide';
+    b.hide=oppMove==='hide';
+    if(a.hide){
+      log(F,`${displayName(a)} укрывается (проходит только 10% урона).`);
+      events.push({kind:'hide',side:'a'});
+    }
+    if(b.hide){
+      log(F,`${displayName(b)} укрывается (проходит только 10% урона).`);
+      events.push({kind:'hide',side:'b'});
+    }
+    const aFirst=a.spd>b.spd||(a.spd===b.spd&&(mpState.role==='host'?rng()<.5:!(rng()<.5)));
+    if(aFirst){
+      damage(F,a,b,myMove,rng,events);
+      damage(F,b,a,oppMove,rng,events);
+    }else{
+      damage(F,b,a,oppMove,rng,events);
+      damage(F,a,b,myMove,rng,events);
+    }
+    for(const p of [a,b]){
+      p.weak=Math.max(0,p.weak-1);
+      p.break=Math.max(0,p.break-1);
+      if(p.hp>0&&p.role==='Лечение'){
+        const before=p.hp;
+        p.hp=Math.min(p.max,p.hp+Math.max(1,Math.floor(p.max*.022)));
+        const reg=p.hp-before;
+        if(reg>0)events.push({kind:'regen',side:p===a?'a':'b',healed:reg,hp:p.hp,max:p.max});
+      }
+    }
+    if(!b.hp)F.end='win';
+    else if(!a.hp)F.end='lose';
+    else if(F.turn===36)F.end='draw';
+  }
+
+  if(F.end&&!F.rewarded){
+    F.rewarded=true;
+    let sparks=F.end==='win'?110:F.end==='draw'?40:25;
+    const sparkMult=1+(getEquippedTalisman()?.sparkBonus||0);
+    sparks=Math.round(sparks*sparkMult);
+    state.sparks+=sparks;
+    const xpGain=F.end==='win'?32:F.end==='draw'?18:12;
+    const xpNote=`${displayName(F.a)}${grantXp(F.a.name,xpGain)}`;
+    const title=F.end==='win'?'🏆 Победа в мультиплеере! Награда:':F.end==='draw'?'🤝 Ничья! Награда:':'💥 Поражение. Награда:';
+    F.rewardSummary=`${title} +${sparks} ✨ искр · ${xpNote}`;
+    saveState();
+    log(F,`Итог мультиплеера: +${sparks} ✨ искр · ${xpNote}.`);
+  }
+
+  await playTurnAnimations(events);
+  render();
+  if(F&&!F.end)resetTurnTimer();
+  else stopTurnTimer();
+}
+
+function submitLiveMpMove(move){
+  if(!F||!F.isLiveMp||F.end||!mpState.roomId)return;
+  const nextTurn=F.turn+1;
+  mpState.pendingMyMove=move;
+  mpState.waitingOpponentMove=true;
+  render();
+
+  try{
+    const key=MP_ROOM_PREFIX+mpState.roomId;
+    const room=tryParseJson(localStorage.getItem(key))||{roomId:mpState.roomId,turns:{}};
+    if(!room.turns)room.turns={};
+    if(!room.turns[nextTurn])room.turns[nextTurn]={};
+    room.turns[nextTurn][MP_CLIENT_ID]=move;
+    localStorage.setItem(key,JSON.stringify(room));
+    const oppId=mpState.role==='host'?room.guest?.clientId:room.host?.clientId;
+    if(oppId&&room.turns[nextTurn][oppId]){
+      mpState.pendingOppMove=room.turns[nextTurn][oppId];
+    }
+  }catch{}
+
+  if(mpChannel){
+    try{
+      mpChannel.postMessage({
+        type:'mp_move',
+        roomId:mpState.roomId,
+        turn:nextTurn,
+        from:MP_CLIENT_ID,
+        move
+      });
+    }catch{}
+  }
+  resolveLiveMpTurnIfReady();
+}
+
+if(mpChannel){
+  mpChannel.onmessage=e=>{
+    const msg=e.data;
+    if(!msg||typeof msg!=='object')return;
+    if(msg.type==='mp_seeking'&&mpState.searching&&msg.player&&msg.player.clientId!==MP_CLIENT_ID){
+      tryMatchmakingTick();
+    }else if(msg.type==='mp_matched'&&mpState.searching&&msg.room){
+      const r=msg.room;
+      if(r.host?.clientId===MP_CLIENT_ID||r.guest?.clientId===MP_CLIENT_ID){
+        launchMpMatchWithLivePlayer(r,r.host.clientId===MP_CLIENT_ID);
+      }
+    }else if(msg.type==='mp_move'&&F&&F.isLiveMp&&msg.roomId===mpState.roomId&&msg.from!==MP_CLIENT_ID){
+      if(msg.turn===F.turn+1){
+        mpState.pendingOppMove=msg.move;
+        resolveLiveMpTurnIfReady();
+      }
+    }else if(msg.type==='mp_leave'&&F&&F.isLiveMp&&msg.roomId===mpState.roomId&&msg.from!==MP_CLIENT_ID){
+      if(!F.end){
+        stopTurnTimer();
+        F.end='win';
+        F.rewarded=true;
+        const sparks=110;
+        state.sparks+=sparks;
+        const xpNote=`${displayName(F.a)}${grantXp(F.a.name,32)}`;
+        F.rewardSummary=`🏆 Соперник покинул бой! +${sparks} ✨ искр · ${xpNote}`;
+        saveState();
+        log(F,'Соперник вышел из мультиплеера — вам засчитана победа!');
+        render();
+      }
+    }
+  };
+}
+
+window.addEventListener('storage',e=>{
+  if(!e.key)return;
+  if(e.key===MP_QUEUE_KEY&&mpState.searching){
+    tryMatchmakingTick();
+  }else if(mpState.roomId&&e.key===MP_ROOM_PREFIX+mpState.roomId&&F&&F.isLiveMp&&!F.end){
+    const room=tryParseJson(e.newValue);
+    const nextTurn=F.turn+1;
+    const oppId=mpState.role==='host'?room?.guest?.clientId:room?.host?.clientId;
+    if(oppId&&room?.turns?.[nextTurn]?.[oppId]){
+      mpState.pendingOppMove=room.turns[nextTurn][oppId];
+      resolveLiveMpTurnIfReady();
+    }
+  }
+});
 const affinity=(a,b)=>{const [strong,weak]=types[a]||[[],[]];return strong.includes(b)?1.5:weak.includes(b)?.67:1};
 
 function getPlayerLevel(){
@@ -1608,7 +2057,20 @@ function pickSimilarEnemyLevel(playerLvl){
 }
 
 function rollEncounter(avoidSame=false){
-  const isRaid=raid();
+  const modeVal=$('mode').value;
+  if(modeVal==='multiplayer'){
+    const myLvl=getPlayerLevel();
+    const botPl=generateRandomBotPlayer(myLvl);
+    currentEncounter={
+      mode:'multiplayer',
+      enemy:botPl.pet,
+      enemyLevel:myLvl,
+      mpLabel:'Поиск соперника (30с)',
+      isBotControlled:false
+    };
+    return currentEncounter;
+  }
+  const isRaid=modeVal==='raid';
   const pool=isRaid?bosses:pets.filter((_,idx)=>idx!==state.picked);
   const candidates=avoidSame&&currentEncounter&&pool.length>1
     ?pool.filter(p=>p.name!==currentEncounter.enemy.name)
@@ -1620,8 +2082,8 @@ function rollEncounter(avoidSame=false){
 }
 
 function getCurrentEncounter(){
-  const isRaid=raid();
-  if(!currentEncounter||currentEncounter.mode!==(isRaid?'raid':'duel')){
+  const modeVal=$('mode').value;
+  if(!currentEncounter||currentEncounter.mode!==modeVal){
     return rollEncounter(false);
   }
   return currentEncounter;
@@ -1913,8 +2375,9 @@ function step(f,move,rng=Math.random,collectEvents=false){
   if(f.end&&!f.rewarded){
     f.rewarded=true;
     const isRaid=raid();
+    const isMp=isMultiplayer();
     const teamBonus=isRaid&&f.team?Math.max(0,(f.team.length-1)*20):0;
-    let sparks=f.end==='win'?(isRaid?120+Math.max(0,(f.a.l-1)*4)+teamBonus:90):f.end==='draw'?35:25;
+    let sparks=f.end==='win'?(isRaid?120+Math.max(0,(f.a.l-1)*4)+teamBonus:(isMp?105:90)):f.end==='draw'?35:25;
     const sparkMult=1+(getEquippedTalisman()?.sparkBonus||0);
     sparks=Math.round(sparks*sparkMult);
     state.sparks+=sparks;
@@ -2287,7 +2750,7 @@ function renderTabsData(){
     :'базовые (№1–№4)';
   set('equip-hint',`Атаки: ${cmSummary} · Свиток: ${scr?`${scr.icon} ${scr.name}`:'нет'} · Талисман: ${tal?`${tal.icon} ${tal.name}`:'нет'}`);
 
-  set('reward-hint',raid()?'Победа над боссом: от 120 ✨ · без лимитов':'Победа в дуэли: 90 ✨ · Ничья: 35 ✨ · Поражение: 25 ✨');
+  set('reward-hint',raid()?'Победа над боссом: от 120 ✨ · без лимитов':isMultiplayer()?'Мультиплеер: подбор 30с · уровень выравнивается · победа: 105–110 ✨':'Победа в дуэли: 90 ✨ · Ничья: 35 ✨ · Поражение: 25 ✨');
 
   $('owned-list').innerHTML=ownedNames.map(nameStr=>{
     const idx=pets.findIndex(x=>x.name===nameStr);
@@ -2386,14 +2849,15 @@ function renderTabsData(){
 }
 
 function renderMoveButtons(fighter, live){
+  const lockBtns=!live||animating||mpState.searching||mpState.waitingOpponentMove;
   const attackBtns=fighter.attacks.map((atk,i)=>{
     const icon=typeFx[atk.type]?.icon||'⚔';
     const rarTag=atk.rarity?` · ${rarities[atk.rarity]?.label||''}`:(atk.replaced?' · заменена':'');
     const subText=`${atk.type} · ×${atk.mult.toFixed(2)}${rarTag} · без задержки · кл. ${i+1}`;
-    return `<button type="button" class="action" data-move="atk${i}" ${!live||animating?'disabled':''}>${icon} ${atk.name}<small>${subText}</small></button>`;
+    return `<button type="button" class="action" data-move="atk${i}" ${lockBtns?'disabled':''}>${icon} ${atk.name}<small>${subText}</small></button>`;
   }).join('');
 
-  const hideBtn=`<button type="button" class="action guard-btn" data-move="hide" ${!live||animating?'disabled':''}>🫥 Укрыться<small>Проходит 10% урона · клавиша 5</small></button>`;
+  const hideBtn=`<button type="button" class="action guard-btn" data-move="hide" ${lockBtns?'disabled':''}>🫥 Укрыться<small>Проходит 10% урона · клавиша 5</small></button>`;
   $('move-buttons').innerHTML=attackBtns+hideBtn;
   for(const btn of getMoveButtons()){
     btn.onclick=()=>act(btn.dataset.move);
@@ -2406,18 +2870,48 @@ function render(){
   $('level').value=lvl;
   const enc=getCurrentEncounter();
   const isRaid=raid();
+  const isMp=isMultiplayer();
   renderBossTeamChips();
-  set('enemy-summary',`${enc.enemy.name} · ${enc.enemyLevel} ур.`);
-  set('enemy-type-badge',enc.enemy.type);
+  const badgeEl=$('enemy-type-badge');
+  badgeEl.className='badge';
+  if(isMp){
+    if(mpState.searching){
+      set('enemy-summary',`Поиск игрока... (${mpState.secondsLeft}с)`);
+      set('enemy-type-badge','Подбор');
+    }else if(F&&mpState.isBotControlled){
+      set('enemy-summary',`${mpState.opponentName} · ${enc.enemy.name} · ${enc.enemyLevel} ур.`);
+      set('enemy-type-badge','Игрок под управлением бота');
+      badgeEl.classList.add('mp-badge-bot');
+    }else if(F&&F.isLiveMp){
+      set('enemy-summary',`${mpState.opponentName} · ${enc.enemy.name} · ${enc.enemyLevel} ур.`);
+      set('enemy-type-badge','Онлайн-игрок · ур. выровнен');
+      badgeEl.classList.add('mp-badge-live');
+    }else{
+      set('enemy-summary',`Подбор за 30с · ур. выравнивается`);
+      set('enemy-type-badge','Мультиплеер');
+    }
+  }else{
+    set('enemy-summary',`${enc.enemy.name} · ${enc.enemyLevel} ур.`);
+    set('enemy-type-badge',enc.enemy.type);
+  }
 
-  const a=make(pBase,lvl,true);
+  const displayLvl=(isMp&&F)?F.a.l:lvl;
+  const a=make(pBase,displayLvl,true);
   const b=make(enc.enemy,enc.enemyLevel,false);
   const live=F&&!F.end;
   $('stage').dataset.zone=isRaid?bosses.findIndex(x=>x.name===enc.enemy.name)%4:3;
   const p=F?.a??a, q=F?.b??b;
   bar('a',p); bar('b',q);
-  set('enemy-label',isRaid?'Босс':'Игрок');
-  const status=F?.end==='win'?'Победа!':F?.end==='lose'?'Поражение':F?.end==='draw'?'Ничья: лимит ходов':live?`Выбери атаку или укрытие (${turnSecondsLeft}с до автоатаки)`:'Нажми «Начать бой»';
+  if(isMp&&F){
+    set('enemy-label',mpState.isBotControlled?`${mpState.opponentName} (бот)`:`${mpState.opponentName}`);
+  }else{
+    set('enemy-label',isRaid?'Босс':'Игрок');
+  }
+  const status=mpState.searching
+    ?`Идёт поиск соперника в мультиплеере... Осталось ${mpState.secondsLeft}с`
+    :mpState.waitingOpponentMove
+      ?`Ход выбран! Ожидаем ход игрока ${mpState.opponentName}...`
+      :F?.end==='win'?'Победа!':F?.end==='lose'?'Поражение':F?.end==='draw'?'Ничья: лимит ходов':live?`${mpState.isBotControlled?'🤖 Игрок под управлением бота · ':''}Выбери атаку или укрытие (${turnSecondsLeft}с до автоатаки)`:(isMp?'Нажми «Найти игрока (30с)»':'Нажми «Начать бой»');
   updateRoundBadge();
   set('callout',status);
   $('callout').dataset.tone=F?.end==='win'?'win':F?.end==='lose'?'lose':'';
@@ -2433,7 +2927,8 @@ function render(){
   const nextPetBtn=$('next-pet-fight');
   if(!F){
     $('start').hidden=false;
-    set('start','Начать бой');
+    $('start').disabled=mpState.searching;
+    set('start',isMp?'🌐 Найти игрока (30с)':'Начать бой');
     nextPetBtn.hidden=true;
   }else if(live){
     $('start').hidden=true;
@@ -2461,6 +2956,8 @@ function render(){
 function renderAll(){renderRoster();render()}
 function change(rollNew=false){
   stopTurnTimer();
+  stopMpSearch();
+  leaveMpRoom();
   F=null;
   animating=false;
   $('fx-layer').innerHTML='';
@@ -2793,7 +3290,7 @@ $('restore-backup').onclick=()=>{
   }
 };
 
-window.addEventListener('pagehide',()=>saveState());
+window.addEventListener('pagehide',()=>{stopMpSearch();leaveMpRoom();saveState()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveState()});
 
 $('reset-save').onclick=()=>{
@@ -2817,7 +3314,19 @@ $('reset-save').onclick=()=>{
   toast('Сохранение сброшено. Начинаем с Уголька 1-го уровня.');
 };
 
+if($('mp-cancel-queue')){
+  $('mp-cancel-queue').onclick=()=>{
+    stopMpSearch();
+    render();
+    toast('Поиск соперника отменён');
+  };
+}
+
 $('start').onclick=()=>{
+  if(isMultiplayer()){
+    startMultiplayerSearch();
+    return;
+  }
   const lvl=getPlayerLevel();
   const enc=getCurrentEncounter();
   F=battle(pets[state.picked],enc.enemy,lvl,enc.enemyLevel,raid());
@@ -2828,6 +3337,10 @@ $('start').onclick=()=>{
 };
 
 function startNextFightWithSamePet(){
+  if(isMultiplayer()){
+    startMultiplayerSearch();
+    return;
+  }
   stopTurnTimer();
   const petObj=pets[state.picked];
   if(raid()){
@@ -2866,10 +3379,14 @@ $('forfeit-fight').onclick=()=>{
 };
 
 async function act(move, fromTimeout=false){
-  if(!F||F.end||animating)return;
+  if(!F||F.end||animating||mpState.searching||mpState.waitingOpponentMove)return;
   stopTurnTimer();
   if(fromTimeout){
     log(F,`⏱ Время на выбор хода (${TURN_TIMEOUT_SEC} сек.) вышло — выполнен автовыбор действия.`);
+  }
+  if(F.isLiveMp){
+    submitLiveMpMove(move);
+    return;
   }
   const events=step(F,move,Math.random,true);
   await playTurnAnimations(events);
