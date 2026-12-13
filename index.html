@@ -543,13 +543,7 @@ h3{font-size:15px;letter-spacing:-.015em}
                 <button type="button" class="smallbtn gold" id="open-chest-210">Редкий за 210 ✨</button>
               </div>
             </div>
-            <div class="gacha-box">
-              <h3>⚡ Быстрая выдача искр</h3>
-              <p class="sub">Пополни запас искр для тестирования 100 атак каждого типа и редких наборов.</p>
-              <div class="inv-actions">
-                <button type="button" class="smallbtn ok" id="grant-sparks-500">+500 ✨ искр</button>
-              </div>
-            </div>
+
           </div>
           <p class="sub">Выбитые из ящиков атаки можно применить (надеть в слот спецприёма) любому твоему питомцу в рюкзаке.</p>
         </div>
@@ -623,11 +617,8 @@ h3{font-size:15px;letter-spacing:-.015em}
   </div>
 
   <footer class="foot">
-    <div>По публичным описаниям: <a href="https://t.me/telemongame/2">канал Telemon</a> · <a href="https://dtf.ru/flood/5374226-igra-v-telegram-pitomtsy-reidy-i-kosti-iz-kingdom-come">дневник разработчика</a>.</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <span id="save-status" style="color:var(--green)">Автосохранение активно</span>
-      <button type="button" id="export-save">Экспорт кода</button>
-      <button type="button" id="import-save">Импорт кода</button>
       <button type="button" id="gh-open">Облако GitHub</button>
       <button type="button" id="restore-backup">Восстановить бэкап</button>
       <button type="button" id="reset-save">Сбросить сохранение</button>
@@ -2569,42 +2560,6 @@ $('open-egg-100').onclick=()=>openEgg(100,'common');
 $('open-egg-250').onclick=()=>openEgg(250,'rare');
 $('open-chest-90').onclick=()=>openChest(90,'common');
 $('open-chest-210').onclick=()=>openChest(210,'rare');
-$('grant-sparks-500').onclick=()=>{
-  state.sparks+=500;
-  saveState();
-  renderAll();
-  toast('+500 ✨ искр добавлено на баланс');
-};
-
-$('export-save').onclick=async()=>{
-  const code=encodeSaveCode();
-  try{
-    if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(code);
-    toast('Код прогресса скопирован в буфер обмена');
-  }catch{
-    prompt('Скопируй код прогресса для переноса:',code);
-  }
-};
-
-$('import-save').onclick=()=>{
-  const raw=prompt('Вставь код сохранения или JSON прогресса:');
-  if(raw==null)return;
-  try{
-    const imported=decodeSaveCode(raw);
-    state=imported;
-    currentEncounter=null;
-    F=null;
-    animating=false;
-    $('fx-layer').innerHTML='';
-    saveState();
-    $('level').value=getPlayerLevel();
-    rollEncounter(false);
-    renderAll();
-    toast('Прогресс успешно перенесён!');
-  }catch{
-    toast('Некорректный код сохранения');
-  }
-};
 
 $('restore-backup').onclick=()=>{
   try{
