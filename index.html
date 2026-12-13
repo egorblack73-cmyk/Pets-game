@@ -500,7 +500,7 @@ h3{font-size:15px;letter-spacing:-.015em}
           </div>
           <div class="actions-top" style="margin-top:8px">
             <button type="button" class="action primary" id="start">Начать бой</button>
-            <button type="button" class="action" id="next-pet-fight" hidden>🐾 Следующий бой с другим петом</button>
+            <button type="button" class="action" id="next-pet-fight" hidden>⚔️ Следующий бой</button>
             <button type="button" class="action" id="refresh-enemy">🔄 Обновить</button>
           </div>
           <div class="buttons arena-actions" id="move-buttons"></div>
@@ -1383,6 +1383,7 @@ async function pushGithubFile(cfg, stateObj){
 }
 
 function applyImportedState(nextState, msg){
+  stopTurnTimer();
   state=normalizeState(nextState);
   currentEncounter=null;
   F=null;
@@ -1507,6 +1508,50 @@ const set=(id,v)=>{$(id).textContent=v};
 let F=null, animating=false, toastTimer=null;
 let currentEncounter=null;
 let previewMoveUid=null;
+const TURN_TIMEOUT_SEC=30;
+let turnSecondsLeft=TURN_TIMEOUT_SEC;
+let turnTimerId=null;
+
+function stopTurnTimer(){
+  clearInterval(turnTimerId);
+  turnTimerId=null;
+}
+
+function updateRoundBadge(){
+  if(!F){
+    set('round','Подготовка');
+    return;
+  }
+  const live=!F.end;
+  const timerPart=live?` · ⏱ ${turnSecondsLeft}с`:'';
+  set('round',`Ход ${F.turn}${F.end?' · итог':timerPart}`);
+}
+
+function resetTurnTimer(){
+  stopTurnTimer();
+  if(!F||F.end){
+    turnSecondsLeft=TURN_TIMEOUT_SEC;
+    updateRoundBadge();
+    return;
+  }
+  turnSecondsLeft=TURN_TIMEOUT_SEC;
+  updateRoundBadge();
+  turnTimerId=setInterval(()=>{
+    if(!F||F.end){
+      stopTurnTimer();
+      return;
+    }
+    if(animating)return;
+    turnSecondsLeft=Math.max(0,turnSecondsLeft-1);
+    updateRoundBadge();
+    if(turnSecondsLeft<=0){
+      stopTurnTimer();
+      const autoMove=pickEnemyAttack(F.a);
+      toast(`⏱ Время вышло — автоатака: ${F.a.attacks[Number(autoMove.replace('atk',''))]?.name||'атака'}`);
+      act(autoMove,true);
+    }
+  },1000);
+}
 
 function toast(msg){
   const el=$('toast');
@@ -2404,8 +2449,8 @@ function render(){
   const p=F?.a??a, q=F?.b??b;
   bar('a',p); bar('b',q);
   set('enemy-label',isRaid?'Босс':'Игрок');
-  const status=F?.end==='win'?'Победа!':F?.end==='lose'?'Поражение':F?.end==='draw'?'Ничья: лимит ходов':live?'Выбери атаку или укрытие':'Нажми «Начать бой»';
-  set('round',F?`Ход ${F.turn}${F.end?' · итог':''}`:'Подготовка');
+  const status=F?.end==='win'?'Победа!':F?.end==='lose'?'Поражение':F?.end==='draw'?'Ничья: лимит ходов':live?`Выбери атаку или укрытие (${turnSecondsLeft}с до автоатаки)`:'Нажми «Начать бой»';
+  updateRoundBadge();
   set('callout',status);
   $('callout').dataset.tone=F?.end==='win'?'win':F?.end==='lose'?'lose':'';
   const rb=$('reward-banner');
@@ -2447,6 +2492,7 @@ function render(){
 
 function renderAll(){renderRoster();render()}
 function change(rollNew=false){
+  stopTurnTimer();
   F=null;
   animating=false;
   $('fx-layer').innerHTML='';
@@ -2474,6 +2520,7 @@ $('level').onchange=()=>{
   change(true);
 };
 $('refresh-enemy').onclick=()=>{
+  stopTurnTimer();
   F=null;
   animating=false;
   $('fx-layer').innerHTML='';
@@ -2485,11 +2532,15 @@ $('refresh-enemy').onclick=()=>{
 $('boss-team-chips').onclick=async e=>{
   const chip=e.target.closest('[data-team-slot]');
   if(!chip||!F||!F.isBossRaid||F.end||animating)return;
+  stopTurnTimer();
   const pos=Number(chip.dataset.teamSlot);
   const events=[];
   if(switchActiveBossPet(F,pos,events)){
     await playTurnAnimations(events);
     render();
+    if(F&&!F.end)resetTurnTimer();
+  }else if(F&&!F.end){
+    resetTurnTimer();
   }
 };
 
@@ -2629,6 +2680,7 @@ $('open-chest-210').onclick=()=>openChest(210,'rare');
 
 $('restore-backup').onclick=()=>{
   try{
+    stopTurnTimer();
     const raw=localStorage.getItem(BACKUP_KEY)||localStorage.getItem(STORAGE_KEY)||sessionStorage.getItem(SESSION_KEY)||(window.name&&window.name.startsWith('TELEMON_SAVE_V3:')?window.name.slice('TELEMON_SAVE_V3:'.length):null);
     if(!raw){toast('Резервная копия не найдена');return}
     state=normalizeState(JSON.parse(raw));
@@ -2650,6 +2702,7 @@ window.addEventListener('pagehide',()=>saveState());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveState()});
 
 $('reset-save').onclick=()=>{
+  stopTurnTimer();
   try{
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem(BACKUP_KEY);
@@ -2676,23 +2729,12 @@ $('start').onclick=()=>{
   animating=false;
   $('fx-layer').innerHTML='';
   render();
+  resetTurnTimer();
 };
 
-function startNextFightWithOtherPet(){
-  const ownedIndices=pets.map((p,i)=>state.owned[p.name]?i:-1).filter(i=>i!==-1);
-  if(ownedIndices.length>1){
-    const others=ownedIndices.filter(i=>i!==state.picked);
-    state.picked=others[Math.floor(Math.random()*others.length)];
-  }else{
-    const others=pets.map((_,i)=>i).filter(i=>i!==state.picked);
-    if(others.length){
-      const nextIdx=others[Math.floor(Math.random()*others.length)];
-      state.picked=nextIdx;
-      if(!state.owned[pets[nextIdx].name]){
-        state.owned[pets[nextIdx].name]={level:1,xp:0,customMove:null};
-      }
-    }
-  }
+function startNextFightWithSamePet(){
+  stopTurnTimer();
+  const petObj=pets[state.picked];
   if(raid()){
     const team=getBossTeamIndices();
     if(!team.includes(state.picked)){
@@ -2703,20 +2745,22 @@ function startNextFightWithOtherPet(){
   renderRoster();
   const lvl=getPlayerLevel();
   const enc=rollEncounter(true);
-  F=battle(pets[state.picked],enc.enemy,lvl,enc.enemyLevel,raid());
+  F=battle(petObj,enc.enemy,lvl,enc.enemyLevel,raid());
   animating=false;
   $('fx-layer').innerHTML='';
   render();
-  toast(`Новый бой: ${pets[state.picked].name} против ${enc.enemy.name}!`);
+  resetTurnTimer();
+  toast(`Следующий бой: ${petObj.name} против ${enc.enemy.name}!`);
 }
 
 $('next-pet-fight').onclick=()=>{
   if(animating||!F||!F.end)return;
-  startNextFightWithOtherPet();
+  startNextFightWithSamePet();
 };
 
 $('forfeit-fight').onclick=()=>{
   if(animating||!F||F.end)return;
+  stopTurnTimer();
   F.end='surrender';
   F.rewarded=true;
   F.rewardSummary='🏳️ Вы сдались. Награды и опыт не начислены.';
@@ -2726,12 +2770,20 @@ $('forfeit-fight').onclick=()=>{
   toast('Бой завершён сдачей — без наград');
 };
 
-async function act(move){
+async function act(move, fromTimeout=false){
   if(!F||F.end||animating)return;
-
+  stopTurnTimer();
+  if(fromTimeout){
+    log(F,`⏱ Время на выбор хода (${TURN_TIMEOUT_SEC} сек.) вышло — выполнен автовыбор действия.`);
+  }
   const events=step(F,move,Math.random,true);
   await playTurnAnimations(events);
   render();
+  if(F&&!F.end){
+    resetTurnTimer();
+  }else{
+    stopTurnTimer();
+  }
 }
 
 document.addEventListener('keydown',e=>{
