@@ -467,7 +467,8 @@ h3{font-size:15px;letter-spacing:-.015em}
         <div class="config">
           <label>Режим
             <select id="mode" class="lab">
-              <option value="raid">🐲 Против босса (соло)</option>
+              <option value="raid">🐲 Против босса (до 3 питомцев)</option>
+              <option value="team3v3">👥 Командный бой 3 на 3</option>
               <option value="duel">⚔ Дуэль против бота</option>
             </select>
           </label>
@@ -521,10 +522,11 @@ h3{font-size:15px;letter-spacing:-.015em}
           </div>
           <div class="team-picker" id="boss-team-box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <strong style="font-size:12px">🐾 Отряд против босса (до 3 питомцев)</strong>
+              <strong id="team-picker-title" style="font-size:12px">🐾 Отряд против босса (до 3 питомцев)</strong>
               <span class="sub" id="boss-team-hint">Босс сохраняет урон между питомцами, пока не падёт</span>
             </div>
             <div class="team-chips" id="boss-team-chips"></div>
+            <div id="enemy-team-row" class="team-chips" hidden style="padding-top:4px;border-top:1px dashed #393148"></div>
           </div>
           <div class="actions-top" style="margin-top:8px">
             <button type="button" class="action primary" id="start">Начать бой</button>
@@ -1244,6 +1246,7 @@ function defaultState(){
     pityEgg:0,
     pityChest:0,
     pityMoveBox:0,
+    team3v3Team:[0],
     walkSelection:[0],
     walkDurationId:'h1',
     activeWalk:null,
@@ -1287,11 +1290,15 @@ function normalizeState(parsed){
   const validTeam=Array.isArray(src.bossTeam)
     ?src.bossTeam.map(Number).filter(i=>Number.isInteger(i)&&i>=0&&i<pets.length&&owned[pets[i].name]).slice(0,3)
     :[];
+  const valid3v3Team=Array.isArray(src.team3v3Team)
+    ?src.team3v3Team.map(Number).filter(i=>Number.isInteger(i)&&i>=0&&i<pets.length&&owned[pets[i].name]).slice(0,3)
+    :[...validTeam];
   const pickedIdx=(typeof src.picked==='number'&&src.picked>=0&&src.picked<pets.length&&owned[pets[src.picked].name])
     ?src.picked
     :pets.findIndex(p=>Boolean(owned[p.name]));
   const finalPicked=pickedIdx>=0?pickedIdx:0;
   if(!validTeam.includes(finalPicked))validTeam.unshift(finalPicked);
+  if(!valid3v3Team.includes(finalPicked))valid3v3Team.unshift(finalPicked);
 
   const items=Array.isArray(src.items)
     ?src.items.filter(it=>it&&typeof it==='object'&&getItem(it.catalogId)).map(it=>({
@@ -1351,6 +1358,7 @@ function normalizeState(parsed){
     sparks:Number.isFinite(sparks)?sparks:base.sparks,
     picked:finalPicked,
     bossTeam:validTeam.slice(0,3),
+    team3v3Team:valid3v3Team.slice(0,3),
     owned,
     equippedScroll:getItem(src.equippedScroll)?src.equippedScroll:null,
     equippedTalisman:getItem(src.equippedTalisman)?src.equippedTalisman:null,
@@ -1706,7 +1714,8 @@ function rollEncounter(avoidSame=false){
     :pool;
   const enemy=candidates[Math.floor(Math.random()*candidates.length)]||pool[0]||pets[0];
   const enemyLevel=pickSimilarEnemyLevel(getPlayerLevel());
-  currentEncounter={mode:isRaid?'raid':'duel',enemy,enemyLevel};
+  const enemyTeam=rollEnemyTeam(getPlayerLevel(),pets[state.picked]?.name);
+  currentEncounter={mode:modeVal,enemy,enemyLevel,enemyTeam};
   return currentEncounter;
 }
 
@@ -2052,24 +2061,34 @@ function make(p,l,isPlayer=false){
 const displayName=p=>(p.l>=32?p.form3:p.l>=16?p.form2:null)||p.name;
 const log=(f,msg)=>f.log.push(msg);
 
-function getBossTeamIndices(){
+const isTeam3v3=()=>$('mode').value==='team3v3';
+const hasTeamSwitch=()=>$('mode').value==='raid'||$('mode').value==='team3v3';
+
+function getTeamIndicesForMode(modeVal=$('mode').value){
   const ownedIndices=pets.map((p,i)=>state.owned[p.name]?i:-1).filter(i=>i!==-1);
-  let list=Array.isArray(state.bossTeam)?state.bossTeam.filter(i=>ownedIndices.includes(i)).slice(0,3):[];
+  const key=modeVal==='team3v3'?'team3v3Team':'bossTeam';
+  let list=Array.isArray(state[key])?state[key].filter(i=>ownedIndices.includes(i)).slice(0,3):[];
   if(!list.includes(state.picked)&&ownedIndices.includes(state.picked)){
     if(list.length>=3)list[0]=state.picked;
     else list.unshift(state.picked);
   }
   if(!list.length&&ownedIndices.length)list=[ownedIndices[0]];
-  state.bossTeam=list;
+  state[key]=list;
   return list;
 }
 
-function toggleBossTeamMember(idx){
+function getBossTeamIndices(){
+  return getTeamIndicesForMode('raid');
+}
+
+function toggleTeamMember(idx){
   if(!state.owned[pets[idx]?.name]){toast('Сначала открой этого питомца из яйца');return}
-  let list=[...getBossTeamIndices()];
+  const modeVal=$('mode').value;
+  const key=modeVal==='team3v3'?'team3v3Team':'bossTeam';
+  let list=[...getTeamIndicesForMode(modeVal)];
   const pos=list.indexOf(idx);
   if(pos!==-1){
-    if(list.length<=1){toast('В отряде должен остаться хотя бы 1 питомец');return}
+    if(list.length<=1){toast('В команде должен остаться хотя бы 1 питомец');return}
     list.splice(pos,1);
     if(state.picked===idx)state.picked=list[0];
   }else{
@@ -2077,21 +2096,61 @@ function toggleBossTeamMember(idx){
     list.push(idx);
     state.picked=idx;
   }
-  state.bossTeam=list;
+  state[key]=list;
   saveState();
   change(false);
 }
 
-function battle(p,b,l,m,isBossRaid=false){
-  const teamIndices=isBossRaid?getBossTeamIndices():[state.picked];
+function rollEnemyTeam(playerLvl, avoidPetName=null){
+  const pool=pets.filter(p=>p.name!==avoidPetName);
+  const srcPool=pool.length>=3?pool:pets;
+  const copy=[...srcPool];
+  const chosen=[];
+  for(let k=0;k<3&&copy.length;k++){
+    const idx=Math.floor(Math.random()*copy.length);
+    chosen.push(copy.splice(idx,1)[0]);
+  }
+  while(chosen.length<3){
+    chosen.push(pets[chosen.length%pets.length]);
+  }
+  return chosen.map(pObj=>({
+    petIndex:pets.findIndex(x=>x.name===pObj.name),
+    fighter:make(pObj,pickSimilarEnemyLevel(playerLvl),false)
+  }));
+}
+
+function battle(p,b,l,m,isBossRaid=false,is3v3=false){
+  const useMulti=isBossRaid||is3v3;
+  const teamIndices=useMulti?getTeamIndicesForMode(is3v3?'team3v3':'raid'):[state.picked];
   const roster=teamIndices.map(idx=>{
     const petObj=pets[idx];
     const petLvl=state.owned[petObj.name]?.level??l;
     return {petIndex:idx,fighter:make(petObj,petLvl,true)};
   });
   const activePos=Math.max(0,roster.findIndex(x=>x.petIndex===state.picked));
+
+  if(is3v3){
+    const enemyRoster=rollEnemyTeam(l,p.name);
+    const enemyPos=0;
+    return {
+      isBossRaid:false,
+      is3v3:true,
+      team:roster,
+      activePos,
+      enemyTeam:enemyRoster,
+      enemyPos,
+      a:roster[activePos].fighter,
+      b:enemyRoster[enemyPos].fighter,
+      turn:0,
+      log:[],
+      end:'',
+      rewarded:false
+    };
+  }
+
   return {
     isBossRaid,
+    is3v3:false,
     team:roster,
     activePos,
     a:roster[activePos].fighter,
@@ -2103,8 +2162,8 @@ function battle(p,b,l,m,isBossRaid=false){
   };
 }
 
-function switchActiveBossPet(f,newPos,events=null){
-  if(!f||!f.isBossRaid||f.end||newPos===f.activePos)return false;
+function switchActivePlayerPet(f,newPos,events=null){
+  if(!f||!(f.isBossRaid||f.is3v3)||f.end||newPos===f.activePos)return false;
   const nextEntry=f.team[newPos];
   if(!nextEntry||nextEntry.fighter.hp<=0)return false;
   f.activePos=newPos;
@@ -2113,9 +2172,22 @@ function switchActiveBossPet(f,newPos,events=null){
   $('level').value=f.a.l;
   saveState();
   renderRoster();
-  log(f,`В бой против босса вступает ${displayName(f.a)} (${f.a.l} ур.)!`);
+  log(f,`В бой вступает ${displayName(f.a)} (${f.a.l} ур.)!`);
   if(events){
     events.push({kind:'switch',side:'a',fighter:f.a});
+  }
+  return true;
+}
+
+function switchActiveEnemyPet(f,newPos,events=null){
+  if(!f||!f.is3v3||f.end||newPos===f.enemyPos)return false;
+  const nextEntry=f.enemyTeam[newPos];
+  if(!nextEntry||nextEntry.fighter.hp<=0)return false;
+  f.enemyPos=newPos;
+  f.b=nextEntry.fighter;
+  log(f,`Бот выпускает ${displayName(f.b)} (${f.b.l} ур.)!`);
+  if(events){
+    events.push({kind:'switch',side:'b',fighter:f.b});
   }
   return true;
 }
@@ -2249,33 +2321,48 @@ function step(f,move,rng=Math.random,collectEvents=false){
     }
   }
   if(!b.hp){
-    f.end='win';
-  }else if(!a.hp){
-    if(f.isBossRaid){
-      log(f,`${displayName(a)} пал в бою с боссом!`);
+    if(f.is3v3){
+      log(f,`${displayName(b)} из команды бота выбыл!`);
+      const nextEnemyAlive=f.enemyTeam.findIndex(x=>x.fighter.hp>0);
+      if(nextEnemyAlive!==-1){
+        switchActiveEnemyPet(f,nextEnemyAlive,events);
+      }else{
+        f.end='win';
+      }
+    }else{
+      f.end='win';
+    }
+  }
+  if(!f.end&&!a.hp){
+    if(f.isBossRaid||f.is3v3){
+      log(f,`${displayName(a)} пал в бою!`);
       const nextAlive=f.team.findIndex(x=>x.fighter.hp>0);
       if(nextAlive!==-1){
-        switchActiveBossPet(f,nextAlive,events);
+        switchActivePlayerPet(f,nextAlive,events);
       }else{
         f.end='lose';
       }
     }else{
       f.end='lose';
     }
-  }else if(f.turn===36){
+  }
+  if(!f.end&&f.turn===36){
     f.end='draw';
   }
 
   if(f.end&&!f.rewarded){
     f.rewarded=true;
     const isRaid=raid();
-    const teamBonus=isRaid&&f.team?Math.max(0,(f.team.length-1)*20):0;
-    let sparks=f.end==='win'?(isRaid?120+Math.max(0,(f.a.l-1)*4)+teamBonus:90):f.end==='draw'?35:25;
+    const is3v3Mode=f.is3v3||isTeam3v3();
+    const teamBonus=(isRaid||is3v3Mode)&&f.team?Math.max(0,(f.team.length-1)*20):0;
+    let sparks=f.end==='win'
+      ?(isRaid?120+Math.max(0,(f.a.l-1)*4)+teamBonus:is3v3Mode?145+Math.max(0,(f.a.l-1)*4)+teamBonus:90)
+      :f.end==='draw'?40:30;
     const sparkMult=1+(getEquippedTalisman()?.sparkBonus||0);
     sparks=Math.round(sparks*sparkMult);
     state.sparks+=sparks;
-    const xpGain=f.end==='win'?28:f.end==='draw'?16:12;
-    const xpTargets=isRaid&&f.team?f.team.map(x=>x.fighter.name):[f.a.name];
+    const xpGain=f.end==='win'?32:f.end==='draw'?18:14;
+    const xpTargets=(isRaid||is3v3Mode)&&f.team?f.team.map(x=>x.fighter.name):[f.a.name];
     const xpNotes=xpTargets.map(nm=>`${displayName(pets.find(x=>x.name===nm)||f.a)}${grantXp(nm,xpGain)}`);
     const title=f.end==='win'?'🏆 Победа! Награда:':f.end==='draw'?'🤝 Ничья! Награда:':'💥 Поражение. Награда:';
     f.rewardSummary=`${title} +${sparks} ✨ искр · ${xpNotes.join(', ')}`;
@@ -2401,11 +2488,13 @@ async function playTurnAnimations(events){
 
   for(const ev of events){
     if(ev.kind==='switch'){
-      bar('a',ev.fighter);
-      const actor=$('actor-a');
+      const side=ev.side||'a';
+      bar(side,ev.fighter);
+      const actor=$(`actor-${side}`);
+      const xPos=side==='a'?25:75;
       triggerClass(actor,'heal-up',850);
-      spawnMagicAura(25,56,'#9beaac',true);
-      spawnFloater(25,36,`🐾 В бой: ${displayName(ev.fighter)}!`,'heal','#9beaac');
+      spawnMagicAura(xPos,56,'#9beaac',true);
+      spawnFloater(xPos,36,`🐾 В бой: ${displayName(ev.fighter)}!`,'heal','#9beaac');
       await wait(650);
       continue;
     }
@@ -2581,34 +2670,62 @@ function bar(side,p){
 
 function renderBossTeamChips(){
   const box=$('boss-team-box');
-  const isRaid=raid();
-  box.hidden=!isRaid;
-  if(!isRaid)return;
-  const teamIndices=getBossTeamIndices();
+  const modeVal=$('mode').value;
+  const showMulti=modeVal==='raid'||modeVal==='team3v3';
+  box.hidden=!showMulti;
+  if(!showMulti)return;
+
+  if(modeVal==='team3v3'){
+    set('team-picker-title','👥 Твоя команда 3 на 3 (до 3 питомцев)');
+    set('boss-team-hint','Нажми на участника, чтобы сменить активного бойца в команде');
+  }else{
+    set('team-picker-title','🐾 Отряд против босса (до 3 питомцев)');
+    set('boss-team-hint','Босс сохраняет урон между питомцами, пока не падёт');
+  }
+
+  const teamIndices=getTeamIndicesForMode(modeVal);
   $('boss-team-chips').innerHTML=teamIndices.map((idx,pos)=>{
     const p=pets[idx];
     const rec=state.owned[p.name];
     const fighterObj=F?.team?.[pos]?.fighter;
     const hpText=fighterObj?` (${fighterObj.hp}/${fighterObj.max} HP)`:` (${rec?.level||1} ур.)`;
     const isDead=fighterObj&&fighterObj.hp<=0;
-    const isCurrent=idx===state.picked;
+    const isCurrent=F?.team?pos===F.activePos:idx===state.picked;
     return `<button type="button" class="team-chip${isCurrent?' active':''}${isDead?' dead':''}" data-team-slot="${pos}" ${isDead||animating?'disabled':''}>
       <span>${isCurrent?'▶ ':''}${p.name}${hpText}</span>
     </button>`;
-  }).join('')+`<span class="sub" style="align-self:center">Кликай по питомцам в списке справа, чтобы менять отряд (до 3)</span>`;
+  }).join('')+`<span class="sub" style="align-self:center">Кликай по питомцам справа, чтобы собрать команду</span>`;
+
+  const enemyRow=$('enemy-team-row');
+  if(modeVal==='team3v3'){
+    enemyRow.hidden=false;
+    const eTeam=F?.enemyTeam||getCurrentEncounter().enemyTeam||[];
+    enemyRow.innerHTML=`<span class="sub" style="align-self:center">🤖 Команда бота:</span>`+eTeam.map((entry,pos)=>{
+      const ef=entry.fighter;
+      const isDead=ef.hp<=0;
+      const isCur=F?.enemyTeam?pos===F.enemyPos:pos===0;
+      return `<span class="team-chip${isCur?' active':''}${isDead?' dead':''}" style="cursor:default">
+        <span>${isCur?'⚔ ':''}${ef.name} (${ef.hp}/${ef.max} HP)</span>
+      </span>`;
+    }).join('');
+  }else{
+    enemyRow.hidden=true;
+    enemyRow.innerHTML='';
+  }
 }
 
 function renderRoster(){
   const was=document.activeElement?.dataset.pet;
-  const isRaid=raid();
-  const teamIndices=getBossTeamIndices();
+  const modeVal=$('mode').value;
+  const showMulti=modeVal==='raid'||modeVal==='team3v3';
+  const teamIndices=showMulti?getTeamIndicesForMode(modeVal):[];
   const busyWalk=getBusyWalkPetNames();
   $('roster').innerHTML=pets.map((p,i)=>{
     const own=state.owned[p.name];
-    const inTeam=isRaid&&own&&teamIndices.includes(i);
+    const inTeam=showMulti&&own&&teamIndices.includes(i);
     const onWalk=busyWalk.has(p.name);
     return `<button type="button" class="tile${i===state.picked?' selected':''}" data-pet="${i}" aria-pressed="${i===state.picked}">
-      ${inTeam?'<span class="tile-check">В отряде</span>':onWalk?'<span class="tile-check">🌲 Гуляет</span>':''}
+      ${inTeam?'<span class="tile-check">В команде</span>':onWalk?'<span class="tile-check">🌲 Гуляет</span>':''}
       <span class="thumb" aria-hidden="true">${renderCreatureArt(p,false)}</span>
       <span class="tile-text">
         <span class="tile-title">${p.name}${own?` · ${own.level} ур.`:''}</span>
@@ -2645,7 +2762,7 @@ function renderTabsData(){
     :'базовые (№1–№4)';
   set('equip-hint',`Атаки: ${cmSummary} · Свиток: ${scr?`${scr.icon} ${scr.name}`:'нет'} · Талисман: ${tal?`${tal.icon} ${tal.name}`:'нет'}`);
 
-  set('reward-hint',raid()?'Победа над боссом: от 120 ✨ · без лимитов':'Победа в дуэли: 90 ✨ · Ничья: 35 ✨ · Поражение: 25 ✨');
+  set('reward-hint',raid()?'Победа над боссом: от 120 ✨ · без лимитов':isTeam3v3()?'Бой 3 на 3: победа от 145 ✨ · Ничья: 40 ✨ · Поражение: 30 ✨':'Победа в дуэли: 90 ✨ · Ничья: 35 ✨ · Поражение: 25 ✨');
 
   renderWalkTab();
 
@@ -2767,19 +2884,21 @@ function render(){
   $('level').value=lvl;
   const enc=getCurrentEncounter();
   const isRaid=raid();
+  const is3v3Mode=isTeam3v3();
   renderBossTeamChips();
   const badgeEl=$('enemy-type-badge');
   badgeEl.className='badge';
-  set('enemy-summary',`${enc.enemy.name} · ${enc.enemyLevel} ур.`);
-  set('enemy-type-badge',enc.enemy.type);
+  const activeEnemyObj=F?.b||(is3v3Mode&&enc.enemyTeam?.[0]?.fighter)||make(enc.enemy,enc.enemyLevel,false);
+  set('enemy-summary',is3v3Mode?`Команда бота (${activeEnemyObj.name} · ${activeEnemyObj.l} ур.)`:`${enc.enemy.name} · ${enc.enemyLevel} ур.`);
+  set('enemy-type-badge',activeEnemyObj.type);
 
   const a=make(pBase,lvl,true);
-  const b=make(enc.enemy,enc.enemyLevel,false);
+  const b=activeEnemyObj;
   const live=F&&!F.end;
-  $('stage').dataset.zone=isRaid?bosses.findIndex(x=>x.name===enc.enemy.name)%4:3;
+  $('stage').dataset.zone=isRaid?bosses.findIndex(x=>x.name===enc.enemy.name)%4:is3v3Mode?2:3;
   const p=F?.a??a, q=F?.b??b;
   bar('a',p); bar('b',q);
-  set('enemy-label',isRaid?'Босс':'Игрок');
+  set('enemy-label',isRaid?'Босс':is3v3Mode?'Боец бота':'Игрок');
   const status=F?.end==='win'?'Победа!':F?.end==='lose'?'Поражение':F?.end==='draw'?'Ничья: лимит ходов':live?`Выбери атаку или укрытие (${turnSecondsLeft}с до автоатаки)`:'Нажми «Начать бой»';
   updateRoundBadge();
   set('callout',status);
@@ -2899,11 +3018,11 @@ $('refresh-enemy').onclick=()=>{
 
 $('boss-team-chips').onclick=async e=>{
   const chip=e.target.closest('[data-team-slot]');
-  if(!chip||!F||!F.isBossRaid||F.end||animating)return;
+  if(!chip||!F||!(F.isBossRaid||F.is3v3)||F.end||animating)return;
   stopTurnTimer();
   const pos=Number(chip.dataset.teamSlot);
   const events=[];
-  if(switchActiveBossPet(F,pos,events)){
+  if(switchActivePlayerPet(F,pos,events)){
     await playTurnAnimations(events);
     render();
     if(F&&!F.end)resetTurnTimer();
@@ -2923,8 +3042,8 @@ $('roster').onclick=e=>{
     change(true);
     return;
   }
-  if(raid()){
-    toggleBossTeamMember(idx);
+  if(hasTeamSwitch()){
+    toggleTeamMember(idx);
     renderAll();
     return;
   }
@@ -3219,7 +3338,7 @@ $('reset-save').onclick=()=>{
 $('start').onclick=()=>{
   const lvl=getPlayerLevel();
   const enc=getCurrentEncounter();
-  F=battle(pets[state.picked],enc.enemy,lvl,enc.enemyLevel,raid());
+  F=battle(pets[state.picked],enc.enemy,lvl,enc.enemyLevel,raid(),isTeam3v3());
   animating=false;
   $('fx-layer').innerHTML='';
   render();
@@ -3234,12 +3353,17 @@ function startNextFightWithSamePet(){
     if(!team.includes(state.picked)){
       state.bossTeam=[state.picked,...team].slice(0,3);
     }
+  }else if(isTeam3v3()){
+    const team=getTeamIndicesForMode('team3v3');
+    if(!team.includes(state.picked)){
+      state.team3v3Team=[state.picked,...team].slice(0,3);
+    }
   }
   saveState();
   renderRoster();
   const lvl=getPlayerLevel();
   const enc=rollEncounter(true);
-  F=battle(petObj,enc.enemy,lvl,enc.enemyLevel,raid());
+  F=battle(petObj,enc.enemy,lvl,enc.enemyLevel,raid(),isTeam3v3());
   animating=false;
   $('fx-layer').innerHTML='';
   render();
