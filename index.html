@@ -316,21 +316,6 @@ h3{font-size:15px;letter-spacing:-.015em}
 .config label select,.config label input{margin-top:3px}
 .match-pill{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border:1px solid #483963;background:#231d33;border-radius:10px;font-size:12.5px;font-weight:800}
 .match-pill span{color:var(--muted);font-size:11px;font-weight:700}
-.mp-queue-box{
-  position:absolute;inset:0;z-index:6;
-  background:rgba(14,12,24,.91);backdrop-filter:blur(6px);
-  display:grid;place-content:center;justify-items:center;gap:10px;
-  padding:18px;text-align:center
-}
-.mp-spinner{
-  width:42px;height:42px;border-radius:50%;
-  border:3.5px solid #3f325c;border-top-color:#c3aaff;
-  animation:mpSpin .85s linear infinite
-}
-@keyframes mpSpin{to{transform:rotate(360deg)}}
-.mp-timer{font-size:24px;font-weight:950;color:#ffd384;font-variant-numeric:tabular-nums}
-.mp-badge-bot{border-color:#ffd384;color:#ffd384;background:#2f2518}
-.mp-badge-live{border-color:#9beaac;color:#9beaac;background:#192e22}
 .journal{list-style:none;padding:0 12px 11px;margin:0;font-size:12px;color:#d7cce9;max-height:185px;overflow:auto;line-height:1.36}
 .journal li{border-top:1px solid #393148;padding:6px 0}
 .meta-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:0 12px 12px}
@@ -371,20 +356,6 @@ h3{font-size:15px;letter-spacing:-.015em}
 .inv-meta small{display:block;color:var(--muted);font-size:11px}
 .inv-actions{display:flex;gap:5px;flex-wrap:wrap}
 .filter-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.move-compare-box{border:1px solid #483963;background:#1c1829;border-radius:13px;padding:11px 12px;display:grid;gap:9px}
-.move-compare-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-.move-compare-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch}
-.move-slot-card{border:1px solid #393148;background:#242033;border-radius:11px;padding:9px 10px;display:grid;gap:4px;align-content:start}
-.move-slot-card.new-move{border-color:#9b7be8;background:#27203d}
-.move-slot-label{font-size:10px;font-weight:850;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.move-slot-title{font-size:13px;font-weight:850;color:#fff}
-.move-slot-meta{font-size:11px;color:#d7cce9;line-height:1.35}
-.move-compare-arrow{align-self:center;font-size:15px;font-weight:900;color:var(--violet)}
-.move-diff-line{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px}
-.diff-pill{padding:2px 8px;border-radius:999px;border:1px solid #483963;background:#262038;font-weight:750;color:#e6dcfc}
-.diff-pill.up{border-color:#3d7352;background:#192e22;color:var(--green)}
-.diff-pill.down{border-color:#7d3e4d;background:#331a21;color:var(--red)}
-@media (max-width:640px){.move-compare-grid{grid-template-columns:1fr}.move-compare-arrow{justify-self:center;transform:rotate(90deg)}}
 .filter-bar select,.filter-bar input{flex:1;min-width:160px}
 
 .team-picker{border:1px solid #393148;background:#201d2b;border-radius:12px;padding:10px 12px;display:grid;gap:8px}
@@ -394,6 +365,24 @@ h3{font-size:15px;letter-spacing:-.015em}
 .team-chip.dead{opacity:.52;border-style:dashed}
 .tile-check{position:absolute;top:5px;right:6px;font-size:10px;font-weight:900;color:#9beaac;background:#182820;border:1px solid #3d6b52;border-radius:6px;padding:1px 5px}
 .tile{position:relative}
+
+/* Режим Прогулка */
+.walk-roster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:8px}
+.walk-pet-card{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #393148;border-radius:12px;background:#201d2b;text-align:left;transition:border-color .15s,background .15s}
+.walk-pet-card:not(:disabled):hover{border-color:#c3aaff;background:#27203a}
+.walk-pet-card.selected{border-color:#9beaac;background:#1c2f26}
+.walk-pet-card.busy{opacity:.68;border-color:#785a32;background:#292118}
+.walk-pet-ava{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:10px;background:#29233c}
+.walk-pet-ava svg{width:35px;height:35px}
+.walk-dur-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px}
+.walk-dur-btn{display:grid;gap:2px;padding:9px 10px;border:1px solid #393148;border-radius:11px;background:#201d2b;text-align:left}
+.walk-dur-btn.selected{border-color:#c3aaff;background:#312545}
+.walk-dur-btn b{font-size:12.5px}
+.walk-dur-btn small{font-size:10.5px;color:var(--muted)}
+.walk-preview-box{border:1px solid #483963;background:#1c1829;border-radius:13px;padding:11px 12px;display:grid;gap:6px}
+.walk-active-card{border:1px solid #483963;background:#1e192e;border-radius:14px;padding:12px;display:grid;gap:9px}
+.walk-progress-track{height:8px;border-radius:999px;background:#302842;overflow:hidden}
+.walk-progress-fill{height:100%;width:0;background:linear-gradient(90deg,#9beaac,#c3aaff);transition:width .4s ease}
 
 .warning{color:#f9ddaf;background:#30243c;border:1px solid #4f3d63;padding:8px 11px;border-radius:11px;margin-bottom:12px;font-size:12px}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 1px 0;color:var(--muted);font-size:11px}
@@ -458,10 +447,11 @@ h3{font-size:15px;letter-spacing:-.015em}
     </div>
   </header>
 
-  <div class="warning">Начни с <b>Уголька</b> 1-го уровня. У каждого питомца 4 атаки и действие <b>«Укрыться»</b> (проходит только 10% урона). Выбивай атаки из ящиков и надевай на питомцев!</div>
+  <div class="warning">Начни с <b>Уголька</b> 1-го уровня. Отправляй до <b>3 питомцев на прогулку</b> за искрами, атаками и опытом — чем выше уровень и дольше прогулка, тем больше лута!</div>
 
   <nav class="nav" role="tablist" aria-label="Разделы лаборатории">
     <button type="button" class="tab" role="tab" data-tab="arena" aria-selected="true">⚔ Арена</button>
+    <button type="button" class="tab" role="tab" data-tab="walk" aria-selected="false">🌲 Прогулка <span id="tab-walk-badge"></span></button>
     <button type="button" class="tab" role="tab" data-tab="pets" aria-selected="false">🐾 Мои питомцы <span id="tab-pets-count"></span></button>
     <button type="button" class="tab" role="tab" data-tab="cases" aria-selected="false">🥚 Кейсы и ящики</button>
     <button type="button" class="tab" role="tab" data-tab="bag" aria-selected="false">🎒 Мой рюкзак <span id="tab-bag-count"></span></button>
@@ -549,13 +539,51 @@ h3{font-size:15px;letter-spacing:-.015em}
         </div>
       </section>
 
+      <section class="card" id="panel-walk" hidden aria-labelledby="walk-title">
+        <div class="head">
+          <h2 id="walk-title">🌲 Прогулка питомцев</h2>
+          <span class="badge" id="walk-status-badge">Готово к отправке</span>
+        </div>
+        <div class="section-body">
+          <p class="sub">Отправь на прогулку <b>от 1 до 3 питомцев</b>. Чем выше уровень питомцев и дольше выбранная прогулка, тем больше <b>искр ✨</b>, <b>опыта</b> и шанс выбить <b>новые атаки</b> в рюкзак.</p>
+
+          <div id="walk-active-container" hidden></div>
+
+          <div id="walk-setup-container" style="display:grid;gap:10px">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+                <strong style="font-size:13px">1. Выбери питомцев (до 3)</strong>
+                <span class="sub" id="walk-selected-count">Выбрано: 0 / 3</span>
+              </div>
+              <div id="walk-pets-grid" class="walk-roster-grid"></div>
+            </div>
+
+            <div>
+              <strong style="font-size:13px;display:block;margin-bottom:6px">2. Выбери длительность прогулки</strong>
+              <div id="walk-durations-grid" class="walk-dur-grid"></div>
+            </div>
+
+            <div class="walk-preview-box" id="walk-preview-box"></div>
+
+            <div class="inv-actions">
+              <button type="button" class="action primary" id="start-walk-btn" style="flex:1">🌲 Отправить на прогулку</button>
+            </div>
+          </div>
+
+          <div>
+            <strong style="font-size:13px;display:block;margin-bottom:6px">📜 Журнал прогулок</strong>
+            <div id="walk-history-list" class="inv-list"></div>
+          </div>
+        </div>
+      </section>
+
       <section class="card" id="panel-pets" hidden aria-labelledby="pets-title">
         <div class="head">
           <h2 id="pets-title">Мои питомцы</h2>
           <span class="badge" id="owned-count">1 питомец</span>
         </div>
         <div class="section-body">
-          <p class="sub">Здесь только твои питомцы. Новые питомцы из яиц начинают с 1-го уровня. Опыт получает тот, кто закончил бой.</p>
+          <p class="sub">Здесь только твои питомцы. Новые питомцы из яиц начинают с 1-го уровня. Опыт получает тот, кто закончил бой или вернулся с прогулки.</p>
           <div id="owned-list" class="inv-list"></div>
         </div>
       </section>
@@ -597,7 +625,7 @@ h3{font-size:15px;letter-spacing:-.015em}
             </div>
 
           </div>
-          <p class="sub">Выбитые из ящиков атаки можно применить (надеть в слот спецприёма) любому твоему питомцу в рюкзаке.</p>
+          <p class="sub">Выбитые из ящиков или найденные на прогулке атаки можно применить (надеть в слот спецприёма) любому твоему питомцу в рюкзаке.</p>
         </div>
       </section>
 
@@ -643,8 +671,8 @@ h3{font-size:15px;letter-spacing:-.015em}
       <details class="card rules" open>
         <summary>Правила песочницы</summary>
         <p>Бои пошаговые. Скорость определяет, кто ударит первым. У каждого питомца 4 атаки без перезарядки — любой приём можно использовать подряд каждый ход.</p>
-        <p>Действие <b>«Укрыться»</b> снижает входящий урон до <b>10%</b> на текущий ход (проходит только 10% урона).</p>
-        <p>Соперник выбирается случайно рядом с уровнем твоего питомца — нажми <b>«Обновить»</b>, чтобы сменить соперника. Прогресс сохраняется в браузере.</p>
+        <p>В разделе <b>«Прогулка»</b> можно отправить до 3 питомцев: добыча искр, опыта и атак растёт с уровнем каждого участника и длительностью похода (есть ускоренный режим для теста и долгие походы).</p>
+        <p>Действие <b>«Укрыться»</b> снижает входящий урон до <b>10%</b> на текущий ход (проходит только 10% урона). Прогресс сохраняется в браузере.</p>
       </details>
 
       <details class="card rules">
@@ -895,7 +923,6 @@ const typeFx = {
   'Обычный':{icon:'💫',aura:'#c3aaff',main:'#9c82e8',dark:'#513f8c',light:'#e6dcff'}
 };
 
-// Уникальные 3D-иллюстрации существ: у каждого питомца и босса свой силуэт, хвост, уши/крылья/гребень и окрас
 const uniquePetVisuals = {
   'Уголёк': {
     c1:'#ff8e47', c2:'#d9381e', c3:'#5c1218', belly:'#ffd494', accent:'#ffbe44',
@@ -1150,7 +1177,6 @@ const effectLabels = {
   heal:'Лечит атакующего'
 };
 
-// Генерируем ровно по 100 уникальных атак каждого типа (1100 атак всего)
 const moveTemplatesByType = {};
 const allMoveTemplates = [];
 
@@ -1184,6 +1210,12 @@ function calcMoveMult(tpl, rarity){
   return Number((span*(0.92+tpl.baseMult*0.12)).toFixed(2));
 }
 
+const walkDurations = [
+  {id:'h1',label:'1 час',seconds:3600,baseSparks:120,baseXp:85,moveChance:0.65,minRarity:'common',desc:'Часовая прогулка · искры, опыт и шанс атаки'},
+  {id:'h2',label:'2 часа',seconds:7200,baseSparks:250,baseXp:175,moveChance:0.82,minRarity:'rare',desc:'Двухчасовой поход · больше искр, опыта и редких атак'},
+  {id:'h4',label:'4 часа',seconds:14400,baseSparks:540,baseXp:360,moveChance:0.96,minRarity:'epic',desc:'Четырёхчасовой рейд · максимум искр, опыта и атак'}
+];
+
 const itemCatalog = [
   {id:'scr-norm',kind:'scroll',name:'Свиток быстрого толчка',icon:'📜',type:'Обычный',rarity:'common',power:1.12,desc:'+12% к силе приёмов · подходит всем'},
   {id:'scr-fire',kind:'scroll',name:'Свиток вспышки',icon:'🔥',type:'Огонь',rarity:'rare',power:1.22,desc:'+22% к силе приёмов · стихия Огонь'},
@@ -1211,7 +1243,11 @@ function defaultState(){
     learnedMoves:[],
     pityEgg:0,
     pityChest:0,
-    pityMoveBox:0
+    pityMoveBox:0,
+    walkSelection:[0],
+    walkDurationId:'h1',
+    activeWalk:null,
+    walkHistory:[]
   };
 }
 
@@ -1247,7 +1283,7 @@ function normalizeState(parsed){
     }
     owned[k]={level:lvl,xp,customMoves};
   }
-  if(!Object.keys(owned).length)owned['Уголёк']={level:1,xp:0,customMove:null};
+  if(!Object.keys(owned).length)owned['Уголёк']={level:1,xp:0,customMoves:{}};
   const validTeam=Array.isArray(src.bossTeam)
     ?src.bossTeam.map(Number).filter(i=>Number.isInteger(i)&&i>=0&&i<pets.length&&owned[pets[i].name]).slice(0,3)
     :[];
@@ -1273,6 +1309,41 @@ function normalizeState(parsed){
       }))
     :[];
 
+  let activeWalk=null;
+  if(src.activeWalk&&typeof src.activeWalk==='object'&&Array.isArray(src.activeWalk.petNames)){
+    const validPetNames=src.activeWalk.petNames.filter(nm=>Boolean(owned[nm])).slice(0,3);
+    if(validPetNames.length>0){
+      const durSeconds=Math.max(5,Number(src.activeWalk.durationSeconds)||15);
+      const startedAt=Number(src.activeWalk.startedAt)||Date.now();
+      activeWalk={
+        id:String(src.activeWalk.id||`walk_${startedAt}`),
+        petNames:validPetNames,
+        durationId:String(src.activeWalk.durationId||'sprint'),
+        durationLabel:String(src.activeWalk.durationLabel||'Прогулка'),
+        durationSeconds:durSeconds,
+        startedAt,
+        endsAt:Number(src.activeWalk.endsAt)||(startedAt+durSeconds*1000)
+      };
+    }
+  }
+
+  const busySet=new Set(activeWalk?activeWalk.petNames:[]);
+  const walkSelection=Array.isArray(src.walkSelection)
+    ?src.walkSelection
+        .map(Number)
+        .filter(i=>Number.isInteger(i)&&i>=0&&i<pets.length&&owned[pets[i].name]&&!busySet.has(pets[i].name))
+        .slice(0,3)
+    :[];
+
+  const walkDurationId=walkDurations.some(d=>d.id===src.walkDurationId)?src.walkDurationId:'h1';
+  const walkHistory=Array.isArray(src.walkHistory)
+    ?src.walkHistory.filter(h=>h&&typeof h==='object'&&h.summary).slice(0,12).map(h=>({
+        id:String(h.id||Math.random().toString(36).slice(2,8)),
+        timeLabel:String(h.timeLabel||''),
+        summary:String(h.summary)
+      }))
+    :[];
+
   const sparks=Math.max(0,Math.trunc(Number(src.sparks)));
   return {
     version:SAVE_SCHEMA_VERSION,
@@ -1287,7 +1358,11 @@ function normalizeState(parsed){
     learnedMoves,
     pityEgg:Math.max(0,Math.trunc(Number(src.pityEgg))||0),
     pityChest:Math.max(0,Math.trunc(Number(src.pityChest))||0),
-    pityMoveBox:Math.max(0,Math.trunc(Number(src.pityMoveBox))||0)
+    pityMoveBox:Math.max(0,Math.trunc(Number(src.pityMoveBox))||0),
+    walkSelection,
+    walkDurationId,
+    activeWalk,
+    walkHistory
   };
 }
 
@@ -1554,7 +1629,6 @@ const $=id=>document.getElementById(id);
 const set=(id,v)=>{$(id).textContent=v};
 let F=null, animating=false, toastTimer=null;
 let currentEncounter=null;
-let previewMoveUid=null;
 const TURN_TIMEOUT_SEC=30;
 let turnSecondsLeft=TURN_TIMEOUT_SEC;
 let turnTimerId=null;
@@ -1691,9 +1765,274 @@ function grantXp(petName,amount){
     ups++;
   }
   if(rec.level>=50)rec.xp=0;
-  $('level').value=rec.level;
+  if(pets[state.picked]?.name===petName){
+    $('level').value=rec.level;
+  }
   return ups?` · уровень повышен до ${rec.level}!`:` · +${amount} опыта`;
 }
+
+// --- ЛОГИКА РЕЖИМА «ПРОГУЛКА» ---
+function getWalkDurationObj(){
+  return walkDurations.find(d=>d.id===state.walkDurationId)||walkDurations[0];
+}
+
+function getBusyWalkPetNames(){
+  if(!state.activeWalk||!Array.isArray(state.activeWalk.petNames))return new Set();
+  return new Set(state.activeWalk.petNames);
+}
+
+function getSelectedWalkPetIndices(){
+  const busy=getBusyWalkPetNames();
+  const list=Array.isArray(state.walkSelection)?state.walkSelection:[];
+  return list
+    .map(Number)
+    .filter(idx=>Number.isInteger(idx)&&idx>=0&&idx<pets.length&&Boolean(state.owned[pets[idx].name])&&!busy.has(pets[idx].name))
+    .slice(0,3);
+}
+
+function levelFactor(lvl){
+  return 1 + 0.14 * Math.max(0, (Number(lvl)||1) - 1);
+}
+
+function estimateWalkLoot(petNames, durObj, elapsedRatio=1){
+  const ratio=Math.max(0.15, Math.min(1, Number(elapsedRatio)||1));
+  const count=petNames.length;
+  if(!count){
+    return {sparks:0,xpPerPet:0,moveCount:0,avgLevel:1};
+  }
+  const levels=petNames.map(nm=>state.owned[nm]?.level||1);
+  const avgLevel=levels.reduce((s,v)=>s+v,0)/count;
+  const sumFactor=levels.reduce((s,lv)=>s+levelFactor(lv),0);
+  const groupSynergy=1 + (count-1)*0.12;
+  const sparks=Math.max(5, Math.round(durObj.baseSparks * (sumFactor/count) * groupSynergy * ratio));
+  const xpPerPet=Math.max(4, Math.round(durObj.baseXp * (1 + 0.08*(avgLevel-1)) * ratio));
+  const moveChance=Math.min(0.98, durObj.moveChance * (1 + (count-1)*0.12 + (avgLevel-1)*0.025) * ratio);
+  const guaranteedExtraMoves=ratio>=0.95&&avgLevel>=10&&count>=2?1:0;
+  const moveCount=Math.min(3, guaranteedExtraMoves + (Math.random()<moveChance?1:0));
+  return {sparks,xpPerPet,moveCount,avgLevel:Number(avgLevel.toFixed(1))};
+}
+
+function previewWalkLoot(petNames, durObj){
+  const count=petNames.length;
+  if(!count){
+    return {sparks:0,xpPerPet:0,maxMoves:0,moveChancePct:0,avgLevel:1};
+  }
+  const levels=petNames.map(nm=>state.owned[nm]?.level||1);
+  const avgLevel=levels.reduce((s,v)=>s+v,0)/count;
+  const sumFactor=levels.reduce((s,lv)=>s+levelFactor(lv),0);
+  const groupSynergy=1 + (count-1)*0.12;
+  const sparks=Math.max(5, Math.round(durObj.baseSparks * (sumFactor/count) * groupSynergy));
+  const xpPerPet=Math.max(4, Math.round(durObj.baseXp * (1 + 0.08*(avgLevel-1))));
+  const moveChance=Math.min(0.98, durObj.moveChance * (1 + (count-1)*0.12 + (avgLevel-1)*0.025));
+  const extra=avgLevel>=10&&count>=2?1:0;
+  const maxMoves=Math.min(3, extra + 1);
+  return {
+    sparks,
+    xpPerPet,
+    maxMoves,
+    moveChancePct:Math.round(moveChance*100),
+    avgLevel:Number(avgLevel.toFixed(1))
+  };
+}
+
+function formatDurationClock(totalSec){
+  const s=Math.max(0,Math.ceil(totalSec));
+  const hrs=Math.floor(s/3600);
+  const mins=Math.floor((s%3600)/60);
+  const secs=s%60;
+  if(hrs>0)return `${hrs}ч ${String(mins).padStart(2,'0')}м ${String(secs).padStart(2,'0')}с`;
+  if(mins>0)return `${mins}м ${String(secs).padStart(2,'0')}с`;
+  return `${secs}с`;
+}
+
+function startWalk(){
+  if(state.activeWalk){
+    toast('Питомцы уже на прогулке! Дождись возврата или верни их.');
+    return;
+  }
+  const indices=getSelectedWalkPetIndices();
+  if(!indices.length){
+    toast('Выбери хотя бы 1 питомца для прогулки');
+    return;
+  }
+  const dur=getWalkDurationObj();
+  const now=Date.now();
+  const petNames=indices.map(i=>pets[i].name);
+  state.activeWalk={
+    id:`walk_${now}`,
+    petNames,
+    durationId:dur.id,
+    durationLabel:dur.label,
+    durationSeconds:dur.seconds,
+    startedAt:now,
+    endsAt:now + dur.seconds*1000
+  };
+  state.walkSelection=[];
+  saveState();
+  renderAll();
+  toast(`🌲 Отправлено на прогулку: ${petNames.join(', ')}`);
+}
+
+function finishWalk(earlyReturn=false){
+  const walk=state.activeWalk;
+  if(!walk)return;
+  const now=Date.now();
+  const totalMs=Math.max(1000, walk.durationSeconds*1000);
+  const elapsedMs=Math.max(0, Math.min(totalMs, now - walk.startedAt));
+  const elapsedRatio=earlyReturn?Math.max(0.2, elapsedMs/totalMs):1;
+  const durObj=walkDurations.find(d=>d.id===walk.durationId)||{
+    baseSparks:40,baseXp:25,moveChance:0.5,minRarity:'common'
+  };
+
+  const est=estimateWalkLoot(walk.petNames, durObj, elapsedRatio);
+  state.sparks += est.sparks;
+
+  const xpNotes=walk.petNames.map(nm=>{
+    const pObj=pets.find(x=>x.name===nm);
+    const note=grantXp(nm, est.xpPerPet);
+    return `${displayName({...pObj,l:state.owned[nm]?.level||1})}${note}`;
+  });
+
+  const foundMoves=[];
+  const movesToRoll=earlyReturn?0:est.moveCount;
+  for(let k=0;k<movesToRoll;k++){
+    const avgLvl=est.avgLevel||1;
+    const minRar=(avgLvl>=12||durObj.minRarity==='rare')?'rare':'common';
+    const rarity=rollRarity(Math.floor(avgLvl), 35, minRar);
+    const preferredPet=pets.find(p=>p.name===walk.petNames[k%walk.petNames.length]);
+    const pool=(preferredPet&&moveTemplatesByType[preferredPet.type]&&Math.random()<0.65)
+      ?moveTemplatesByType[preferredPet.type]
+      :allMoveTemplates;
+    const tpl=pool[Math.floor(Math.random()*pool.length)];
+    const mult=calcMoveMult(tpl, rarity);
+    const uid=`${tpl.id}-${rarity}-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+    state.learnedMoves.push({uid,moveId:tpl.id,rarity});
+    foundMoves.push(`${typeFx[tpl.type]?.icon||'⚔'} ${tpl.name} (${rarities[rarity].label}, ×${mult.toFixed(2)})`);
+  }
+
+  state.activeWalk=null;
+  const movesPart=foundMoves.length?` · Атаки: ${foundMoves.join(', ')}`:'';
+  const prefix=earlyReturn?'↩️ Досрочный возврат':'🌲 Прогулка завершена';
+  const summary=`${prefix} (${walk.petNames.join(', ')}): +${est.sparks} ✨ искр · ${xpNotes.join('; ')}${movesPart}`;
+
+  if(!Array.isArray(state.walkHistory))state.walkHistory=[];
+  state.walkHistory.unshift({
+    id:`wh_${Date.now()}_${Math.random().toString(36).slice(2,5)}`,
+    timeLabel:new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}),
+    summary
+  });
+  state.walkHistory=state.walkHistory.slice(0,10);
+
+  saveState();
+  renderAll();
+  toast(summary);
+}
+
+function renderWalkTab(){
+  const walk=state.activeWalk;
+  const badge=$('walk-status-badge');
+  const tabBadge=$('tab-walk-badge');
+  const activeBox=$('walk-active-container');
+  const setupBox=$('walk-setup-container');
+
+  if(walk){
+    const now=Date.now();
+    const totalMs=Math.max(1000, walk.durationSeconds*1000);
+    const leftSec=Math.max(0, (walk.endsAt - now)/1000);
+    const pct=Math.min(100, Math.max(0, Math.round(100*(now - walk.startedAt)/totalMs)));
+    const ready=leftSec<=0;
+    badge.textContent=ready?'✨ Лут готов!':`⏳ ${formatDurationClock(leftSec)}`;
+    tabBadge.textContent=ready?'(готово!)':`(${formatDurationClock(leftSec)})`;
+    activeBox.hidden=false;
+    setupBox.hidden=true;
+
+    const membersHtml=walk.petNames.map(nm=>{
+      const pObj=pets.find(x=>x.name===nm)||pets[0];
+      const rec=state.owned[nm]||{level:1,xp:0};
+      return `<div class="inv-row">
+        <div class="inv-avatar">${renderCreatureArt(pObj,false)}</div>
+        <div class="inv-meta">
+          <b>${displayName({...pObj,l:rec.level})} · ${rec.level} ур.</b>
+          <small>${pObj.type} · множитель добычи ×${levelFactor(rec.level).toFixed(2)}</small>
+        </div>
+      </div>`;
+    }).join('');
+
+    activeBox.innerHTML=`<div class="walk-active-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong>${ready?'🎉 Питомцы собрали добычу и ждут возвращения!':`🌲 В походе: ${walk.durationLabel}`}</strong>
+        <span class="badge">${pct}%</span>
+      </div>
+      <div class="walk-progress-track"><div class="walk-progress-fill" style="width:${pct}%"></div></div>
+      <div class="inv-list">${membersHtml}</div>
+      <div class="inv-actions">
+        <button type="button" class="action primary" id="claim-walk-btn" style="flex:1">${ready?'🎁 Забрать весь лут':'⚡ Завершить и забрать лут'}</button>
+        ${!ready?`<button type="button" class="action" id="early-walk-btn">↩️ Вернуть досрочно</button>`:''}
+      </div>
+    </div>`;
+
+    const claimBtn=$('claim-walk-btn');
+    if(claimBtn)claimBtn.onclick=()=>finishWalk(false);
+    const earlyBtn=$('early-walk-btn');
+    if(earlyBtn)earlyBtn.onclick=()=>finishWalk(true);
+  }else{
+    badge.textContent='Готово к отправке';
+    tabBadge.textContent='';
+    activeBox.hidden=true;
+    setupBox.hidden=false;
+
+    const selected=getSelectedWalkPetIndices();
+    set('walk-selected-count',`Выбрано: ${selected.length} / 3`);
+
+    const ownedNames=Object.keys(state.owned);
+    $('walk-pets-grid').innerHTML=ownedNames.map(nm=>{
+      const idx=pets.findIndex(x=>x.name===nm);
+      const pObj=pets[idx];
+      const rec=state.owned[nm];
+      const isSel=selected.includes(idx);
+      const mult=levelFactor(rec.level).toFixed(2);
+      return `<button type="button" class="walk-pet-card${isSel?' selected':''}" data-walk-pet="${idx}" aria-pressed="${isSel}">
+        <span class="walk-pet-ava">${renderCreatureArt(pObj,false)}</span>
+        <span class="tile-text">
+          <span class="tile-title">${isSel?'✓ ':''}${pObj.name} · ${rec.level} ур.</span>
+          <span class="tile-detail">${pObj.type} · добыча ×${mult}</span>
+        </span>
+      </button>`;
+    }).join('');
+
+    $('walk-durations-grid').innerHTML=walkDurations.map(d=>{
+      const isSel=d.id===state.walkDurationId;
+      return `<button type="button" class="walk-dur-btn${isSel?' selected':''}" data-walk-dur="${d.id}" aria-pressed="${isSel}">
+        <b>${d.label}</b>
+        <small>${d.desc}</small>
+      </button>`;
+    }).join('');
+
+    const durObj=getWalkDurationObj();
+    const chosenNames=selected.map(i=>pets[i].name);
+    const prev=previewWalkLoot(chosenNames, durObj);
+    $('walk-preview-box').innerHTML=chosenNames.length
+      ?`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <strong style="font-size:12.5px">📊 Ожидаемая добыча (${chosenNames.join(', ')})</strong>
+          <span class="badge">Средний ур.: ${prev.avgLevel}</span>
+        </div>
+        <div class="sub">✨ Искры: <b>~${prev.sparks}</b> · 📈 Опыт каждому: <b>~${prev.xpPerPet}</b> · ⚔ Шанс атаки: <b>${prev.moveChancePct}%</b> (до ${prev.maxMoves} шт.)</div>`
+      :`<span class="sub">Выбери от 1 до 3 питомцев, чтобы увидеть расчёт добычи по их уровням и времени прогулки.</span>`;
+
+    $('start-walk-btn').disabled=chosenNames.length===0;
+  }
+
+  const hist=Array.isArray(state.walkHistory)?state.walkHistory:[];
+  $('walk-history-list').innerHTML=hist.length
+    ?hist.map(h=>`<div class="inv-row"><div class="inv-meta"><b>${h.timeLabel||'Итог'}</b><small>${h.summary}</small></div></div>`).join('')
+    :'<p class="sub">Пока нет завершённых прогулок. Отправь питомцев выше — и здесь появятся отчёты о добыче.</p>';
+}
+
+setInterval(()=>{
+  if(state.activeWalk){
+    renderWalkTab();
+  }
+},1000);
 
 function make(p,l,isPlayer=false){
   const max=p.hp+l*3+(isPlayer?(getEquippedTalisman()?.hpBonus||0):0);
@@ -2189,7 +2528,7 @@ function openEgg(cost,minRarity){
   if(rarity==='legendary'||rarity==='epic')state.pityEgg=0;
   const candidate=pets[Math.floor(Math.random()*pets.length)];
   if(!state.owned[candidate.name]){
-    state.owned[candidate.name]={level:1,xp:0,customMove:null};
+    state.owned[candidate.name]={level:1,xp:0,customMoves:{}};
     saveState();
     renderAll();
     toast(`Новый питомец: ${candidate.name} (1 ур., ${rarities[rarity].label})!`);
@@ -2263,15 +2602,17 @@ function renderRoster(){
   const was=document.activeElement?.dataset.pet;
   const isRaid=raid();
   const teamIndices=getBossTeamIndices();
+  const busyWalk=getBusyWalkPetNames();
   $('roster').innerHTML=pets.map((p,i)=>{
     const own=state.owned[p.name];
     const inTeam=isRaid&&own&&teamIndices.includes(i);
+    const onWalk=busyWalk.has(p.name);
     return `<button type="button" class="tile${i===state.picked?' selected':''}" data-pet="${i}" aria-pressed="${i===state.picked}">
-      ${inTeam?'<span class="tile-check">В отряде</span>':''}
+      ${inTeam?'<span class="tile-check">В отряде</span>':onWalk?'<span class="tile-check">🌲 Гуляет</span>':''}
       <span class="thumb" aria-hidden="true">${renderCreatureArt(p,false)}</span>
       <span class="tile-text">
         <span class="tile-title">${p.name}${own?` · ${own.level} ур.`:''}</span>
-        <span class="tile-detail">${p.type} · ${own?p.role:'Из яйца'}</span>
+        <span class="tile-detail">${p.type} · ${onWalk?'На прогулке':own?p.role:'Из яйца'}</span>
       </span>
     </button>`;
   }).join('');
@@ -2305,6 +2646,8 @@ function renderTabsData(){
   set('equip-hint',`Атаки: ${cmSummary} · Свиток: ${scr?`${scr.icon} ${scr.name}`:'нет'} · Талисман: ${tal?`${tal.icon} ${tal.name}`:'нет'}`);
 
   set('reward-hint',raid()?'Победа над боссом: от 120 ✨ · без лимитов':'Победа в дуэли: 90 ✨ · Ничья: 35 ✨ · Поражение: 25 ✨');
+
+  renderWalkTab();
 
   $('owned-list').innerHTML=ownedNames.map(nameStr=>{
     const idx=pets.findIndex(x=>x.name===nameStr);
@@ -2363,7 +2706,7 @@ function renderTabsData(){
         <button type="button" class="smallbtn gold" data-salvage-move="${m.uid}">Разобрать (+${rar.salvage} ✨)</button>
       </div>
     </div>`;
-  }).join(''):'<p class="sub">Выбитых атак по текущему фильтру нет. Открой «Ящик техник и атак» во вкладке «Кейсы и ящики».</p>';
+  }).join(''):'<p class="sub">Выбитых атак по текущему фильтру нет. Открой «Ящик техник и атак» или отправь питомцев на «Прогулку».</p>';
 
   const scrolls=state.items.filter(it=>getItem(it.catalogId)?.kind==='scroll');
   const talismans=state.items.filter(it=>getItem(it.catalogId)?.kind==='talisman');
@@ -2493,12 +2836,45 @@ document.querySelectorAll('[data-tab]').forEach(btn=>{
   btn.onclick=()=>{
     const tab=btn.dataset.tab;
     document.querySelectorAll('[data-tab]').forEach(t=>t.setAttribute('aria-selected',String(t===btn)));
-    for(const panel of ['arena','pets','cases','bag']){
+    for(const panel of ['arena','walk','pets','cases','bag']){
       $(`panel-${panel}`).hidden=panel!==tab;
     }
     renderTabsData();
   };
 });
+
+$('panel-walk').onclick=e=>{
+  const petCard=e.target.closest('[data-walk-pet]');
+  if(petCard){
+    const idx=Number(petCard.dataset.walkPet);
+    if(!Number.isInteger(idx)||!pets[idx]||!state.owned[pets[idx].name])return;
+    let list=[...getSelectedWalkPetIndices()];
+    const pos=list.indexOf(idx);
+    if(pos!==-1){
+      list.splice(pos,1);
+    }else{
+      if(list.length>=3){
+        toast('На прогулку можно отправить не более 3 питомцев');
+        return;
+      }
+      list.push(idx);
+    }
+    state.walkSelection=list;
+    saveState();
+    renderWalkTab();
+    return;
+  }
+  const durBtn=e.target.closest('[data-walk-dur]');
+  if(durBtn){
+    state.walkDurationId=durBtn.dataset.walkDur;
+    saveState();
+    renderWalkTab();
+    return;
+  }
+  if(e.target.closest('#start-walk-btn')){
+    startWalk();
+  }
+};
 
 $('mode').onchange=()=>{
   change(true);
@@ -3003,7 +3379,6 @@ if($('gh-open')&&ghDialog){
 })();
 
 
-window.tryMatchmakingTick=tryMatchmakingTick;
 window.stopTurnTimer=stopTurnTimer;
 window.displayName=displayName;
 window.grantXp=grantXp;
