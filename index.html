@@ -1,0 +1,2742 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#101018">
+<title>Лаборатория питомцев</title>
+<style>
+:root{color-scheme:dark;--bg:#101018;--card:#1a1924;--line:#302d40;--text:#f6f1ff;--muted:#b1a9c5;--violet:#c3aaff;--green:#9beaac;--amber:#ffd384;--red:#ff9eae;--round:19px}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 48% -14%,#302347 0%,var(--bg) 60%) fixed;color:var(--text);font:500 15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit}
+button{color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.56}
+button:focus-visible,summary:focus-visible,input:focus-visible+span,select:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button:not(:disabled):active{transform:translateY(1px)}
+svg{display:block}
+.shell{max-width:1180px;padding:22px clamp(12px,3vw,34px) 28px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:11px}
+.sigil{width:45px;height:45px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#d9bdff,#9d76f5);color:#241641;box-shadow:0 6px 20px #9f73ff45}
+.sigil svg{width:27px;height:27px}
+.label{font-size:10px;font-weight:850;letter-spacing:.18em;color:var(--violet)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(20px,4.7vw,32px);line-height:1.04;letter-spacing:-.043em;font-weight:900}
+h2{font-size:19px;letter-spacing:-.022em}
+h3{font-size:15px;letter-spacing:-.015em}
+.wallet{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cash{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:#1f1b2c;font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cash small{color:var(--muted);font-size:11px;font-weight:650}
+.nav{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.tab{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:12px;border:1px solid var(--line);background:#1b1827;font-size:13px;font-weight:800;color:var(--muted)}
+.tab:hover{border-color:#5b4978;color:var(--text)}
+.tab[aria-selected="true"]{background:#312545;border-color:#c0a3ff;color:#fff}
+.layout{display:grid;grid-template-columns:minmax(0,1.66fr) minmax(0,1fr);gap:14px;align-items:start}
+.left,.right{min-width:0;display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--round);overflow:hidden}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 15px}
+.badge{color:var(--violet);font-size:11px;font-weight:800;border:1px solid #483963;background:#28213a;border-radius:30px;padding:4px 9px;white-space:nowrap}
+.stage[data-zone="1"]{--sky:#252042;--fog:#7360a5;--ground:#252039}
+.stage[data-zone="2"]{--sky:#482333;--fog:#aa5c46;--ground:#342028}
+.stage[data-zone="3"]{--sky:#181c45;--fog:#4e548f;--ground:#1f1d39}
+.stage.shake{animation:stageShake .55s ease-out}
+@keyframes stageShake{
+  0%,100%{transform:translate3d(0,0,0)}
+  15%{transform:translate3d(-7px,3px,0)}
+  30%{transform:translate3d(7px,-3px,0)}
+  45%{transform:translate3d(-5px,-2px,0)}
+  60%{transform:translate3d(5px,2px,0)}
+  78%{transform:translate3d(-3px,1px,0)}
+}
+.scenery{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.terrain{fill:var(--ground);opacity:.77}
+.moon{fill:var(--fog);stroke:#fffcff66;stroke-width:1}
+.specks{fill:#fff6ce;opacity:.7}
+.stage-top{position:absolute;inset:12px 12px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:9px;z-index:2}
+.gauge{background:#121320e8;border:1px solid #ffffff25;border-radius:12px;padding:7px 9px;width:47%;max-width:248px;box-shadow:0 6px 15px #10101928}
+.gauge-name{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:12px;font-weight:800}
+.gauge-name span:last-child{white-space:nowrap;font-size:10px;color:#ded6ef;font-variant-numeric:tabular-nums}
+.track{height:6px;margin-top:5px;border-radius:10px;overflow:hidden;background:#373247}
+.bar{height:100%;width:100%;background:#a7eda8;border-radius:10px;transition:width .45s cubic-bezier(.22,.85,.32,1)}
+.enemy .bar{background:#f894ae}
+
+/* Объемные 3D-персонажи на арене с перспективой, глубиной и объемной тенью */
+.stage{
+  --sky:#243c3b;--fog:#709c7d;--ground:#202c2b;
+  position:relative;min-height:286px;isolation:isolate;overflow:hidden;
+  background:radial-gradient(ellipse at 70% 34%,var(--fog),transparent 51%),linear-gradient(180deg,var(--sky) 25%,var(--ground) 85%);
+  border-block:1px solid #ffffff20;
+  perspective:900px;transform-style:preserve-3d
+}
+.actor{
+  position:absolute;bottom:42px;width:39%;
+  display:grid;justify-items:center;gap:4px;
+  transition:opacity .25s,transform .35s ease;z-index:2;
+  transform-style:preserve-3d
+}
+.actor.one{left:5%;transform:translateZ(18px) rotateY(9deg)}
+.actor.two{right:5%;transform:translateZ(6px) rotateY(-9deg) scale(.95)}
+.creature-wrap{
+  position:relative;
+  width:clamp(112px,18vw,158px);
+  height:clamp(112px,18vw,158px);
+  display:grid;place-items:center;
+  animation:bob3d 1.8s ease-in-out infinite alternate;
+  transform-origin:center bottom;
+  transform-style:preserve-3d;
+  will-change:transform,filter
+}
+.actor.two .creature-wrap{animation-delay:-.85s}
+.creature-svg{
+  width:100%;height:100%;
+  overflow:visible;
+  filter:
+    drop-shadow(0 14px 12px #070510bb)
+    drop-shadow(0 3px 0 #130d24)
+    drop-shadow(0 0 18px var(--glow,rgba(195,170,255,.22)))
+}
+.creature-shadow{
+  width:74%;height:18px;border-radius:50%;
+  background:
+    radial-gradient(ellipse at center,#070511e6 0%,#07051177 52%,transparent 75%);
+  box-shadow:0 0 16px #05030b;
+  transform:rotateX(68deg) translateY(-4px);
+  margin-top:-14px;
+  animation:shadowPulse3d 1.8s ease-in-out infinite alternate
+}
+.actor.two .creature-shadow{animation-delay:-.85s}
+@keyframes bob3d{
+  0%{transform:translateY(0) rotateX(2deg) scale(1)}
+  100%{transform:translateY(-7px) rotateX(5deg) scale(1.025)}
+}
+@keyframes shadowPulse3d{
+  0%{transform:rotateX(68deg) scale(1);opacity:.86}
+  100%{transform:rotateX(68deg) scale(.86);opacity:.56}
+}
+@keyframes shadowPulse{
+  0%{transform:scale(1);opacity:.78}
+  100%{transform:scale(.88);opacity:.52}
+}
+.actor b{
+  font-size:12px;background:#171321d9;border:1px solid #ffffff22;
+  padding:2px 8px;border-radius:7px;text-align:center
+}
+.actor.fall{opacity:.42;filter:grayscale(.65)}
+
+/* Анимации персонажа */
+.actor.one.lunge-hit .creature-wrap{animation:lungeRight .68s cubic-bezier(.22,.85,.32,1) forwards}
+.actor.two.lunge-hit .creature-wrap{animation:lungeLeft .68s cubic-bezier(.22,.85,.32,1) forwards}
+.actor.one.lunge-special .creature-wrap{animation:specialRight .98s cubic-bezier(.2,.9,.3,1) forwards}
+.actor.two.lunge-special .creature-wrap{animation:specialLeft .98s cubic-bezier(.2,.9,.3,1) forwards}
+.actor.hurt .creature-wrap{animation:hurtHit .64s ease-out forwards}
+.actor.guard-up .creature-wrap{animation:guardPulse .82s ease-out forwards}
+.actor.heal-up .creature-wrap{animation:healPulse .88s ease-out forwards}
+
+@keyframes bob{to{transform:translateY(-6px)}}
+@keyframes lungeRight{
+  0%{transform:translateX(0) scale(1)}
+  25%{transform:translateX(-10px) scale(1.06)}
+  52%{transform:translateX(64px) scale(1.16) rotate(7deg)}
+  76%{transform:translateX(36px) scale(1.05)}
+  100%{transform:translateX(0) scale(1)}
+}
+@keyframes lungeLeft{
+  0%{transform:translateX(0) scale(1)}
+  25%{transform:translateX(10px) scale(1.06)}
+  52%{transform:translateX(-64px) scale(1.16) rotate(-7deg)}
+  76%{transform:translateX(-36px) scale(1.05)}
+  100%{transform:translateX(0) scale(1)}
+}
+@keyframes specialRight{
+  0%{transform:translateX(0) translateY(0) scale(1)}
+  22%{transform:translateX(-16px) translateY(-12px) scale(1.2);filter:brightness(1.35) drop-shadow(0 0 22px #ffd384)}
+  42%{transform:translateX(-12px) translateY(-16px) scale(1.24);filter:brightness(1.5) drop-shadow(0 0 30px #fff)}
+  64%{transform:translateX(76px) translateY(-4px) scale(1.24) rotate(10deg)}
+  82%{transform:translateX(44px) scale(1.08)}
+  100%{transform:translateX(0) translateY(0) scale(1)}
+}
+@keyframes specialLeft{
+  0%{transform:translateX(0) translateY(0) scale(1)}
+  22%{transform:translateX(16px) translateY(-12px) scale(1.2);filter:brightness(1.35) drop-shadow(0 0 22px #ff9eae)}
+  42%{transform:translateX(12px) translateY(-16px) scale(1.24);filter:brightness(1.5) drop-shadow(0 0 30px #fff)}
+  64%{transform:translateX(-76px) translateY(-4px) scale(1.24) rotate(-10deg)}
+  82%{transform:translateX(-44px) scale(1.08)}
+  100%{transform:translateX(0) translateY(0) scale(1)}
+}
+@keyframes hurtHit{
+  0%{transform:translateX(0) scale(1);filter:brightness(1)}
+  18%{transform:translateX(16px) scale(.9);filter:brightness(2.3) drop-shadow(0 0 22px #ff6e8a)}
+  38%{transform:translateX(-13px) scale(.95);filter:brightness(1.8)}
+  58%{transform:translateX(9px) scale(.98);filter:brightness(1.3)}
+  78%{transform:translateX(-5px)}
+  100%{transform:translateX(0) scale(1);filter:brightness(1)}
+}
+@keyframes guardPulse{
+  0%{transform:scale(1)}
+  35%{transform:scale(1.14) translateY(-5px);filter:drop-shadow(0 0 24px #8fd3ff)}
+  100%{transform:scale(1)}
+}
+@keyframes healPulse{
+  0%{transform:translateY(0) scale(1)}
+  40%{transform:translateY(-12px) scale(1.16);filter:drop-shadow(0 0 26px #9beaac)}
+  100%{transform:translateY(0) scale(1)}
+}
+
+/* Магические эффекты */
+.fx-layer{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.magic-aura{
+  position:absolute;width:130px;height:130px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.55) 0%,var(--aura,#c3aaff) 42%,transparent 72%);
+  transform:translate(-50%,-50%) scale(.2);
+  opacity:0;mix-blend-mode:screen;
+  animation:auraBloom .9s ease-out forwards
+}
+@keyframes auraBloom{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}
+  35%{opacity:.95;transform:translate(-50%,-50%) scale(1.15)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.85)}
+}
+.rune-circle{
+  position:absolute;width:112px;height:112px;border-radius:50%;
+  border:2px dashed var(--aura,#c3aaff);
+  box-shadow:0 0 24px var(--aura,#c3aaff),inset 0 0 18px var(--aura,#c3aaff);
+  transform:translate(-50%,-50%) scale(.3) rotate(0deg);
+  opacity:0;animation:runeSpin .95s cubic-bezier(.16,.84,.3,1) forwards
+}
+@keyframes runeSpin{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(0deg)}
+  30%{opacity:.95;transform:translate(-50%,-50%) scale(1.05) rotate(95deg)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.5) rotate(220deg)}
+}
+.magic-orb{
+  position:absolute;font-size:32px;
+  filter:drop-shadow(0 0 14px var(--aura,#c3aaff)) drop-shadow(0 0 26px #fff);
+  transform:translate(-50%,-50%) scale(.6);
+  opacity:0;animation:orbFly .56s cubic-bezier(.25,.85,.35,1) forwards
+}
+@keyframes orbFly{
+  0%{opacity:0;left:var(--sx);top:var(--sy);transform:translate(-50%,-50%) scale(.5) rotate(0deg)}
+  20%{opacity:1;transform:translate(-50%,-50%) scale(1.25) rotate(40deg)}
+  85%{opacity:1;left:var(--tx);top:var(--ty);transform:translate(-50%,-50%) scale(1.35) rotate(180deg)}
+  100%{opacity:0;left:var(--tx);top:var(--ty);transform:translate(-50%,-50%) scale(1.9) rotate(220deg)}
+}
+.impact-ring{
+  position:absolute;width:96px;height:96px;border-radius:50%;
+  border:3px solid var(--aura,#fff4af);
+  box-shadow:0 0 26px var(--aura,#fff4af);
+  transform:translate(-50%,-50%) scale(.2);
+  opacity:0;animation:ringPop .78s ease-out forwards
+}
+.impact-ring.crit{border-width:4px;box-shadow:0 0 34px #ffd384,0 0 54px #c3aaff}
+@keyframes ringPop{
+  0%{opacity:1;transform:translate(-50%,-50%) scale(.2)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.95)}
+}
+.slash-fx{
+  position:absolute;font-size:40px;
+  filter:drop-shadow(0 0 16px var(--aura,#fff));
+  transform:translate(-50%,-50%) scale(.4);
+  opacity:0;animation:slashPop .78s ease-out forwards
+}
+@keyframes slashPop{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.35) rotate(-30deg)}
+  30%{opacity:1;transform:translate(-50%,-50%) scale(1.35) rotate(10deg)}
+  100%{opacity:0;transform:translate(-50%,-78%) scale(1.1) rotate(22deg)}
+}
+.sparkle-dot{
+  position:absolute;width:7px;height:7px;border-radius:50%;
+  background:#fff;box-shadow:0 0 12px var(--aura,#c3aaff),0 0 20px #fff;
+  transform:translate(-50%,-50%);
+  animation:sparkScatter .85s ease-out forwards
+}
+@keyframes sparkScatter{
+  0%{opacity:1;transform:translate(-50%,-50%) scale(1.2)}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.1)}
+}
+.floater{
+  position:absolute;transform:translateX(-50%);
+  font-size:22px;font-weight:950;white-space:nowrap;
+  color:#fff4af;text-shadow:0 2px 10px #160c24,0 0 12px var(--aura,#c3aaff);
+  animation:floatUp 1.25s cubic-bezier(.16,.84,.3,1) forwards
+}
+.floater.crit{font-size:27px;color:#ffd384}
+.floater.super{color:#9beaac}
+.floater.weak{color:#d7cce9;font-size:19px}
+.floater.heal{color:#9beaac;font-size:21px}
+.floater.block{color:#8fd3ff;font-size:18px}
+.floater.shield{color:#c3aaff;font-size:18px}
+
+.floater.miss{color:#ffd09e;font-size:20px;letter-spacing:.03em;text-shadow:0 2px 10px #160c24,0 0 14px #ffb86c}
+@keyframes dodgeEvade{
+  0%{transform:translateX(0) rotate(0deg) scale(1)}
+  30%{transform:translateX(14px) translateY(-8px) rotate(8deg) scale(1.06)}
+  65%{transform:translateX(-12px) translateY(-4px) rotate(-6deg) scale(1.03)}
+  100%{transform:translateX(0) translateY(0) rotate(0deg) scale(1)}
+}
+.actor.dodged .creature-wrap{animation:dodgeEvade .62s ease-out forwards}
+
+@keyframes floatUp{
+  0%{opacity:0;transform:translate(-50%,10px) scale(.75)}
+  16%{opacity:1;transform:translate(-50%,-6px) scale(1.12)}
+  75%{opacity:1;transform:translate(-50%,-44px) scale(1.02)}
+  100%{opacity:0;transform:translate(-50%,-62px) scale(.96)}
+}
+
+.reward-banner{
+  position:absolute;top:56px;left:50%;transform:translateX(-50%);
+  z-index:5;max-width:calc(100% - 20px);padding:8px 14px;border-radius:12px;
+  background:#181428f2;border:1px solid #c3aaff;box-shadow:0 10px 28px #000a;
+  font-size:12.5px;font-weight:850;color:#fff5ff;text-align:center
+}
+.reward-banner.win{border-color:#9beaac;color:#b8f7c6}
+.reward-banner.lose{border-color:#ff9eae;color:#ffc4ce}
+.reward-banner.draw{border-color:#ffd384;color:#ffe6b3}
+
+.callout{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);max-width:calc(100% - 14px);width:max-content;padding:5px 10px;background:#151424e8;border:1px solid #ffffff25;border-radius:8px;z-index:3;font-size:12px;color:#fff4ff;font-weight:750;text-align:center}
+.callout[data-tone="win"]{color:var(--green)}
+.callout[data-tone="warn"]{background:#4b2334;color:#ffdeaa;border-color:#dc758c}
+.callout[data-tone="lose"]{color:#ffadbe}
+.controls{padding:12px 13px 13px}
+.buttons{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:7px;margin-top:8px}
+.actions-top{display:flex;gap:7px;flex-wrap:wrap}
+.actions-top button{flex:1;min-width:140px}
+.action{padding:8px 7px;min-height:52px;border:1px solid #4b3b66;border-radius:10px;background:#282136;font-size:12.5px;font-weight:850;line-height:1.22}
+.action:not(:disabled):hover,.tile:not(:disabled):hover,.smallbtn:not(:disabled):hover{border-color:#c3aaff}
+.action small{display:block;margin-top:3px;font-size:10px;font-weight:650;color:#d4c7e9}
+.action.primary{background:#cbb0ff;color:#24163e;border-color:#cbb0ff}
+.action.primary small{color:#432d66}
+.action.guard-btn{border-color:#446785;background:#1f2838}
+.control-meta{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap}
+.hint{font-size:11px;color:var(--muted)}
+.lab{width:100%;border:1px solid #55436b;background:#242033;padding:9px 10px;border-radius:10px;font:inherit;color:#fff}
+.config{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 12px}
+.config.single{grid-template-columns:1fr}
+.config label{font-size:11px;color:var(--muted);font-weight:750}
+.config label select,.config label input{margin-top:3px}
+.match-pill{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border:1px solid #483963;background:#231d33;border-radius:10px;font-size:12.5px;font-weight:800}
+.match-pill span{color:var(--muted);font-size:11px;font-weight:700}
+.journal{list-style:none;padding:0 12px 11px;margin:0;font-size:12px;color:#d7cce9;max-height:185px;overflow:auto;line-height:1.36}
+.journal li{border-top:1px solid #393148;padding:6px 0}
+.meta-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;padding:0 12px 12px}
+.stat{padding:7px 4px;text-align:center;border-radius:8px;background:#272137;color:#ded2ee;font-size:11px}
+.stat b{display:block;color:#fff;font-size:13px}
+.rack{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 10px 12px}
+.tile{width:100%;display:flex;align-items:center;gap:8px;min-height:52px;padding:5px 7px;border:1px solid #393148;border-radius:11px;background:#201d2b;text-align:left}
+.tile.selected{border-color:#c0a3ff;background:#312545}
+.thumb{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border-radius:10px;background:#28223b;overflow:hidden}
+.thumb svg{width:34px;height:34px}
+.tile-text{flex:1;min-width:0}
+.tile-title{font-size:12px;font-weight:850;display:block;line-height:1.2}
+.tile-detail{display:block;color:#c3b9d5;font-size:10px}
+.smallbtn{min-height:34px;background:#30253f;border:1px solid #513c68;padding:4px 8px;border-radius:8px;font-size:11px;font-weight:800;white-space:nowrap;line-height:1.1}
+.smallbtn.accent{color:var(--violet)}
+.smallbtn.gold{color:var(--amber)}
+.smallbtn.ok{color:var(--green)}
+.rules{color:var(--muted);font-size:12px;padding:9px 13px}
+.rules summary{font-weight:750;color:#e6dcfc;cursor:pointer;padding:3px 0}
+.rules p{margin:6px 0 3px}
+.types table{width:100%;border-collapse:collapse;font-size:11px}
+.types :is(th,td){text-align:left;vertical-align:top;padding:5px 4px;border-bottom:1px solid var(--line)}
+.types thead th:nth-child(2){color:var(--green)}
+.types thead th:nth-child(3){color:var(--red)}
+.sub{color:var(--muted);font-size:11px}
+.section-body{padding:0 14px 14px;display:grid;gap:10px}
+.gacha-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gacha-box{border:1px solid #393148;background:#201d2b;border-radius:13px;padding:12px;display:grid;gap:7px}
+.rar-common{color:#d7cce9}
+.rar-rare{color:#8fd3ff}
+.rar-epic{color:#d39cff}
+.rar-legendary{color:var(--amber)}
+.inv-list{display:grid;gap:7px}
+.inv-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border:1px solid #393148;background:#201d2b;border-radius:11px;flex-wrap:wrap}
+.inv-avatar{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border-radius:12px;background:#29233c;border:1px solid #3f3557}
+.inv-avatar svg{width:40px;height:40px}
+.inv-meta{min-width:0;flex:1}
+.inv-meta small{display:block;color:var(--muted);font-size:11px}
+.inv-actions{display:flex;gap:5px;flex-wrap:wrap}
+.filter-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filter-bar select,.filter-bar input{flex:1;min-width:160px}
+
+.team-picker{border:1px solid #393148;background:#201d2b;border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.team-chips{display:flex;gap:6px;flex-wrap:wrap}
+.team-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:10px;border:1px solid #483963;background:#28213a;font-size:12px;font-weight:800}
+.team-chip.active{border-color:#9beaac;background:#1f3329;color:#d6ffe0}
+.team-chip.dead{opacity:.52;border-style:dashed}
+.tile-check{position:absolute;top:5px;right:6px;font-size:10px;font-weight:900;color:#9beaac;background:#182820;border:1px solid #3d6b52;border-radius:6px;padding:1px 5px}
+.tile{position:relative}
+
+.warning{color:#f9ddaf;background:#30243c;border:1px solid #4f3d63;padding:8px 11px;border-radius:11px;margin-bottom:12px;font-size:12px}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 1px 0;color:var(--muted);font-size:11px}
+.foot a{color:var(--violet)}
+.foot button{background:none;border:0;text-decoration:underline;color:inherit;padding:0;font-size:11px}
+.toast{position:fixed;z-index:20;bottom:18px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 22px);width:max-content;background:#2e2245;border:1px solid #a68bcc;border-radius:11px;padding:8px 14px;font-size:13px;font-weight:750;box-shadow:0 8px 30px #0009}
+.toast:empty{display:none}
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+[hidden]{display:none!important}
+@media (max-width:770px){.layout,.gacha-grid{grid-template-columns:1fr}.right{grid-template-columns:1fr;align-items:start}.stage{min-height:245px}}
+@media (max-width:580px){.shell{padding-top:12px}.stage{min-height:215px}.actor{bottom:40px}.config{padding:0 8px 8px}.stage .gauge-name{font-size:10px}}
+</style>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="paw" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M12 10.4c2.4 0 3.5 2.7 5.2 4.2 1.8 1.5 2 4.9-.6 5.8-1.6.6-3.1-.6-4.6-.6s-3 1.2-4.6.6c-2.6-.9-2.4-4.3-.6-5.8 1.7-1.5 2.8-4.2 5.2-4.2Z"/>
+    <g fill="currentColor">
+      <ellipse cx="4" cy="9.6" rx="2.3" ry="3" transform="rotate(-22 4 9.6)"/>
+      <ellipse cx="9" cy="6.4" rx="2.3" ry="3" transform="rotate(-10 9 6.4)"/>
+      <ellipse cx="15" cy="6.4" rx="2.3" ry="3" transform="rotate(10 15 6.4)"/>
+      <ellipse cx="20" cy="9.6" rx="2.3" ry="3" transform="rotate(22 20 9.6)"/>
+    </g>
+  </symbol>
+</svg>
+
+<main class="shell">
+  <header class="top">
+    <div class="brand">
+      <div class="sigil"><svg aria-hidden="true"><use href="#paw"/></svg></div>
+      <div>
+        <div class="label">НЕОФИЦИАЛЬНАЯ ПЕСОЧНИЦА</div>
+        <h1>Лаборатория питомцев</h1>
+      </div>
+    </div>
+    <div class="wallet">
+      <div class="cash"><span id="sparks-val">0</span> <span>✨</span> <small>искр</small></div>
+      <div class="cash"><span id="active-pet-badge">Уголёк · 1 ур.</span></div>
+    </div>
+  </header>
+
+  <div class="warning">Начни с <b>Уголька</b> 1-го уровня. У каждого питомца 4 атаки и действие <b>«Укрыться»</b> (проходит только 10% урона). Выбивай атаки из ящиков и надевай на питомцев!</div>
+
+  <nav class="nav" role="tablist" aria-label="Разделы лаборатории">
+    <button type="button" class="tab" role="tab" data-tab="arena" aria-selected="true">⚔ Арена</button>
+    <button type="button" class="tab" role="tab" data-tab="pets" aria-selected="false">🐾 Мои питомцы <span id="tab-pets-count"></span></button>
+    <button type="button" class="tab" role="tab" data-tab="cases" aria-selected="false">🥚 Кейсы и ящики</button>
+    <button type="button" class="tab" role="tab" data-tab="bag" aria-selected="false">🎒 Мой рюкзак <span id="tab-bag-count"></span></button>
+  </nav>
+
+  <div class="layout">
+    <div class="left">
+      <section class="card" id="panel-arena" aria-labelledby="arena-title">
+        <div class="head">
+          <h2 id="arena-title">Арена</h2>
+          <span class="badge" id="round">Подготовка</span>
+        </div>
+        <div class="config">
+          <label>Режим
+            <select id="mode" class="lab">
+              <option value="raid">🐲 Против босса (соло)</option>
+              <option value="duel">⚔ Дуэль против бота</option>
+            </select>
+          </label>
+          <label>Текущий соперник
+            <div class="match-pill" id="enemy-card">
+              <strong id="enemy-summary">🪼 Медузарь · 1 ур.</strong>
+              <span id="enemy-type-badge">Вода</span>
+            </div>
+          </label>
+        </div>
+        <div class="stage" id="stage" data-zone="1">
+          <svg class="scenery" viewBox="0 0 640 315" preserveAspectRatio="none" aria-hidden="true">
+            <circle class="moon" cx="485" cy="117" r="72"/>
+            <g class="specks">
+              <circle cx="49" cy="96" r="1.5"/><circle cx="104" cy="124" r="2"/><circle cx="144" cy="101" r="1"/>
+              <circle cx="193" cy="139" r="1"/><circle cx="246" cy="99" r="2"/><circle cx="292" cy="130" r="1.5"/>
+              <circle cx="328" cy="112" r="1"/><circle cx="386" cy="138" r="1.7"/><circle cx="407" cy="95" r="1.2"/>
+              <circle cx="551" cy="101" r="1.8"/><circle cx="605" cy="121" r="1.4"/>
+            </g>
+            <path class="terrain" d="M0 192 25 184 40 159 56 188 73 190 96 162 122 199 148 194 182 218 224 207 260 231 307 214 338 228 371 209 405 222 437 204 479 220 530 201 553 183 569 190 600 154 625 168 640 150v165H0Z"/>
+            <path d="M0 241q85-34 164 5t182 4q111-38 294-4v69H0Z" fill="#17182a" fill-opacity=".61"/>
+            <path d="M26 285q63-9 149-1m55 8q51-11 107-7m34-14q79-9 152-1m-13 24q62-12 114-9" fill="none" stroke="#f3d9ff" stroke-opacity=".15" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <div class="stage-top">
+            <div class="gauge">
+              <div class="gauge-name"><span id="ally-label">Твой питомец</span><span id="hp-a"></span></div>
+              <div class="track" role="progressbar" aria-label="Здоровье питомца" id="track-a"><div class="bar" id="bar-a"></div></div>
+            </div>
+            <div class="gauge enemy">
+              <div class="gauge-name"><span id="enemy-label">Босс</span><span id="hp-b"></span></div>
+              <div class="track" role="progressbar" aria-label="Здоровье противника" id="track-b"><div class="bar" id="bar-b"></div></div>
+            </div>
+          </div>
+          <div class="actor one" id="actor-a">
+            <div class="creature-wrap" id="icon-a" aria-hidden="true"></div>
+            <div class="creature-shadow" aria-hidden="true"></div>
+            <b id="name-a"></b>
+          </div>
+          <div class="actor two" id="actor-b">
+            <div class="creature-wrap" id="icon-b" aria-hidden="true"></div>
+            <div class="creature-shadow" aria-hidden="true"></div>
+            <b id="name-b"></b>
+          </div>
+          <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
+          <div id="reward-banner" class="reward-banner" role="status" aria-live="polite" hidden></div>
+          <div id="callout" class="callout" role="status" aria-live="polite"></div>
+        </div>
+        <div class="controls">
+          <div class="actions-top" id="live-fight-actions" style="margin-bottom:8px" hidden>
+            <button type="button" class="action" id="forfeit-fight">🏳️ Сдаться без наград</button>
+          </div>
+          <div class="team-picker" id="boss-team-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <strong style="font-size:12px">🐾 Отряд против босса (до 3 питомцев)</strong>
+              <span class="sub" id="boss-team-hint">Босс сохраняет урон между питомцами, пока не падёт</span>
+            </div>
+            <div class="team-chips" id="boss-team-chips"></div>
+          </div>
+          <div class="actions-top" style="margin-top:8px">
+            <button type="button" class="action primary" id="start">Начать бой</button>
+            <button type="button" class="action" id="next-pet-fight" hidden>🐾 Следующий бой с другим петом</button>
+            <button type="button" class="action" id="refresh-enemy">🔄 Обновить</button>
+          </div>
+          <div class="buttons arena-actions" id="move-buttons"></div>
+          <div class="control-meta">
+            <span class="hint" id="equip-hint">Свиток: нет · Талисман: нет</span>
+            <span class="sub" id="reward-hint">Победа над боссом: от 120 ✨ · Дуэль: 90 ✨</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="panel-pets" hidden aria-labelledby="pets-title">
+        <div class="head">
+          <h2 id="pets-title">Мои питомцы</h2>
+          <span class="badge" id="owned-count">1 питомец</span>
+        </div>
+        <div class="section-body">
+          <p class="sub">Здесь только твои питомцы. Новые питомцы из яиц начинают с 1-го уровня. Опыт получает тот, кто закончил бой.</p>
+          <div id="owned-list" class="inv-list"></div>
+        </div>
+      </section>
+
+      <section class="card" id="panel-cases" hidden aria-labelledby="cases-title">
+        <div class="head">
+          <h2 id="cases-title">Кейсы и ящики атак</h2>
+          <span class="badge">Баланс: <span id="cases-sparks">0</span> ✨</span>
+        </div>
+        <div class="section-body">
+          <p class="sub">В базе <b>100 атак каждого типа</b> стихий (всего 1100 приёмов). Сила и множитель урона зависят от редкости выпадения: Обычная → Редкая → Эпическая → Легендарная.</p>
+          <div class="gacha-grid">
+            <div class="gacha-box">
+              <h3>📦 Ящик техник и атак</h3>
+              <p class="sub">Выбивает случайную атаку из пула 100 приёмов каждого типа. Сила множителя растёт с редкостью. Гарант легендарной: до 35 ящиков.</p>
+              <div class="sub">Счётчик гаранта ящиков: <b id="pity-move-box">0</b> / 35</div>
+              <div class="inv-actions">
+                <button type="button" class="smallbtn accent" id="open-move-box-80">Открыть за 80 ✨</button>
+                <button type="button" class="smallbtn gold" id="open-move-box-200">Редкий за 200 ✨</button>
+              </div>
+            </div>
+            <div class="gacha-box">
+              <h3>🥚 Яйцо лаборатории</h3>
+              <p class="sub">Открывает нового питомца или дубликат с 1-го уровня. Гарант легендарной и выше: до 32 яиц.</p>
+              <div class="sub">Счётчик гаранта яиц: <b id="pity-egg">0</b> / 32</div>
+              <div class="inv-actions">
+                <button type="button" class="smallbtn accent" id="open-egg-100">Открыть за 100 ✨</button>
+                <button type="button" class="smallbtn gold" id="open-egg-250">Премиум за 250 ✨</button>
+              </div>
+            </div>
+            <div class="gacha-box">
+              <h3>🧰 Сундук снаряжения</h3>
+              <p class="sub">Один свиток или талисман в каждом сундуке. Гарант легендарной и выше: до 39 сундуков.</p>
+              <div class="sub">Счётчик гаранта сундуков: <b id="pity-chest">0</b> / 39</div>
+              <div class="inv-actions">
+                <button type="button" class="smallbtn accent" id="open-chest-90">Открыть за 90 ✨</button>
+                <button type="button" class="smallbtn gold" id="open-chest-210">Редкий за 210 ✨</button>
+              </div>
+            </div>
+            <div class="gacha-box">
+              <h3>⚡ Быстрая выдача искр</h3>
+              <p class="sub">Пополни запас искр для тестирования 100 атак каждого типа и редких наборов.</p>
+              <div class="inv-actions">
+                <button type="button" class="smallbtn ok" id="grant-sparks-500">+500 ✨ искр</button>
+              </div>
+            </div>
+          </div>
+          <p class="sub">Выбитые из ящиков атаки можно применить (надеть в слот спецприёма) любому твоему питомцу в рюкзаке.</p>
+        </div>
+      </section>
+
+      <section class="card" id="panel-bag" hidden aria-labelledby="bag-title">
+        <div class="head">
+          <h2 id="bag-title">Мой рюкзак</h2>
+          <span class="badge" id="bag-total">0 предметов</span>
+        </div>
+        <div class="section-body">
+          <p class="sub">Выбитые из ящиков атаки применяются к выбранному питомцу на арене (заменяют его спецприём №2 в бою и усиливаются с редкостью).</p>
+          <h3>Выбитые атаки (100 видов на каждый тип)</h3>
+          <div class="filter-bar">
+            <select id="filter-move-type" class="lab" aria-label="Фильтр атак по типу">
+              <option value="ALL">Все типы (по 100 атак каждого)</option>
+            </select>
+            <input type="search" id="filter-move-search" class="lab" placeholder="Поиск по названию или редкости...">
+          </div>
+          <div id="moves-list" class="inv-list"></div>
+
+          <h3>Свитки атак</h3>
+          <div id="scrolls-list" class="inv-list"></div>
+          <h3>Талисманы</h3>
+          <div id="talismans-list" class="inv-list"></div>
+        </div>
+      </section>
+
+      <section class="card" id="journal-card" hidden>
+        <div class="head"><h2>Журнал боя</h2><span class="sub">Сначала последние ходы</span></div>
+        <ul id="journal" class="journal"></ul>
+      </section>
+    </div>
+
+    <aside class="right">
+      <section class="card">
+        <div class="head"><h2>Параметры и выбор</h2><span class="badge" id="roster-count"></span></div>
+        <div class="config single">
+          <label>Уровень питомца<input type="number" id="level" class="lab" value="1" min="1" max="50" inputmode="numeric"></label>
+        </div>
+        <div class="meta-grid" id="stats"></div>
+        <div class="rack" id="roster"></div>
+      </section>
+
+      <details class="card rules" open>
+        <summary>Правила песочницы</summary>
+        <p>Бои пошаговые. Скорость определяет, кто ударит первым. У каждого питомца 4 атаки без перезарядки — любой приём можно использовать подряд каждый ход.</p>
+        <p>Действие <b>«Укрыться»</b> снижает входящий урон до <b>10%</b> на текущий ход (проходит только 10% урона).</p>
+        <p>Соперник выбирается случайно рядом с уровнем твоего питомца — нажми <b>«Обновить»</b>, чтобы сменить соперника. Прогресс сохраняется в браузере.</p>
+      </details>
+
+      <details class="card rules">
+        <summary>Таблица стихий Telemon</summary>
+        <div class="types" id="types"></div>
+        <p>Остальные сочетания: ×1. Атака стихией своего питомца — ещё ×1,2.</p>
+      </details>
+    </aside>
+  </div>
+
+  <footer class="foot">
+    <div>По публичным описаниям: <a href="https://t.me/telemongame/2">канал Telemon</a> · <a href="https://dtf.ru/flood/5374226-igra-v-telegram-pitomtsy-reidy-i-kosti-iz-kingdom-come">дневник разработчика</a>.</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <span id="save-status" style="color:var(--green)">Автосохранение активно</span>
+      <button type="button" id="export-save">Экспорт кода</button>
+      <button type="button" id="import-save">Импорт кода</button>
+      <button type="button" id="gh-open">Облако GitHub</button>
+      <button type="button" id="restore-backup">Восстановить бэкап</button>
+      <button type="button" id="reset-save">Сбросить сохранение</button>
+    </div>
+  </footer>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="gh-dialog" style="max-width:460px;width:calc(100% - 24px);background:#1b1827;color:#f6f1ff;border:1px solid #55436b;border-radius:16px;padding:16px;box-shadow:0 18px 50px #000c">
+  <form method="dialog" style="display:grid;gap:10px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="margin:0">☁️ Синхронизация прогресса с GitHub</h3>
+      <button type="button" class="smallbtn" id="gh-close">✕</button>
+    </div>
+    <p class="sub" style="margin:0">Настройки и токен хранятся только в этом браузере (в код игры токен не вшивается). Нужен Fine-grained токен с правом <b>Contents: Read and write</b> для выбранного репозитория.</p>
+    <label class="sub">Владелец (username или org)<input type="text" id="gh-owner" class="lab" placeholder="например, octocat" autocomplete="off"></label>
+    <label class="sub">Репозиторий<input type="text" id="gh-repo" class="lab" placeholder="например, pet-lab" autocomplete="off"></label>
+    <label class="sub">Ветка<input type="text" id="gh-branch" class="lab" placeholder="main" autocomplete="off"></label>
+    <label class="sub">Путь к файлу сохранения в репо<input type="text" id="gh-path" class="lab" placeholder="saves/progress.json" autocomplete="off"></label>
+    <label class="sub">GitHub Token (Fine-grained PAT)<input type="password" id="gh-token" class="lab" placeholder="github_pat_..." autocomplete="off"></label>
+    <label class="sub" style="display:flex;align-items:center;gap:8px;cursor:pointer">
+      <input type="checkbox" id="gh-autosync"> Автосохранять в GitHub при каждом изменении
+    </label>
+    <div id="gh-status-msg" class="sub" style="min-height:18px;color:var(--violet)"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px">
+      <button type="button" class="smallbtn" id="gh-save-cfg">Сохранить настройки</button>
+      <button type="button" class="smallbtn accent" id="gh-pull-now">Загрузить из GitHub</button>
+      <button type="button" class="smallbtn ok" id="gh-push-now">Сохранить в GitHub</button>
+    </div>
+  </form>
+</dialog>
+
+
+<script>
+'use strict';
+const STORAGE_KEY = 'telemon_pet_lab_v3';
+const BACKUP_KEY = 'telemon_pet_lab_backup_v3';
+const SESSION_KEY = 'telemon_pet_lab_session_v3';
+const SAVE_SCHEMA_VERSION = 3;
+
+const rawPets = [
+  ['Уголёк','🦝','Огонь','Атака',47,17,7,13,'Головня','Пламехвост',[
+    ['Укус угольком','Обычный',1.00,0,'none'],
+    ['Тлеющий хвост','Огонь',1.48,2,'crit'],
+    ['Искрящий вихрь','Огонь',1.65,3,'weak'],
+    ['Пепельный метеор','Огонь',1.95,4,'crit']
+  ]],
+  ['Нарви','🐋','Вода','Лечение',56,13,9,10,null,null,[
+    ['Хвост волны','Вода',1.00,0,'none'],
+    ['Водный рог','Вода',1.45,2,'heal'],
+    ['Приливный гейзер','Вода',1.60,3,'weak'],
+    ['Глубинный водоворот','Вода',1.85,4,'heal']
+  ]],
+  ['Капуша','🍊','Природа','Танк',62,12,12,7,null,null,[
+    ['Цитрусовый толчок','Природа',1.00,0,'none'],
+    ['Бросок мандарина','Природа',1.46,2,'break'],
+    ['Лоза-опутыватель','Природа',1.58,3,'weak'],
+    ['Цветочный катаклизм','Природа',1.88,4,'break']
+  ]],
+  ['Сова','🦉','Воздух','Контроль',44,15,6,17,null,null,[
+    ['Клюв ветра','Воздух',1.00,0,'none'],
+    ['Вихрь перьев','Воздух',1.45,2,'weak'],
+    ['Порыв шквала','Воздух',1.62,3,'crit'],
+    ['Небесный циклон','Воздух',1.90,4,'weak']
+  ]],
+  ['Броненосец','🛡️','Камень','Танк',65,11,14,5,null,null,[
+    ['Удар щитом','Камень',1.00,0,'none'],
+    ['Панцирный бросок','Камень',1.48,2,'break'],
+    ['Каменный сдвиг','Камень',1.64,3,'weak'],
+    ['Тектонический обвал','Камень',1.92,4,'break']
+  ]],
+  ['Песец','🦊','Лёд','Контроль',46,15,7,18,null,null,[
+    ['Морозный прыжок','Лёд',1.00,0,'none'],
+    ['Снежный след','Лёд',1.46,2,'weak'],
+    ['Ледяная игла','Лёд',1.64,3,'crit'],
+    ['Вьюга севера','Лёд',1.90,4,'weak']
+  ]],
+  ['Электрический скат','⚡','Электро','Атака',45,17,6,16,null,null,[
+    ['Хлёст плавника','Электро',1.00,0,'none'],
+    ['Разряд','Электро',1.50,2,'crit'],
+    ['Цепная искра','Электро',1.66,3,'weak'],
+    ['Грозовой шторм','Электро',1.95,4,'crit']
+  ]],
+  ['Звёздный ирбис','🐆','Волшебный','Атака',49,18,8,15,null,null,[
+    ['Когти сумерек','Волшебный',1.00,0,'none'],
+    ['Звездопад','Волшебный',1.52,2,'crit'],
+    ['Астральный скачок','Волшебный',1.68,3,'break'],
+    ['Космическая вспышка','Волшебный',1.98,4,'crit']
+  ]],
+  ['Ветролис','🪁','Воздух','Контроль',46,15,7,16,null,null,[
+    ['Лёгкий рывок','Воздух',1.00,0,'none'],
+    ['Змей ветра','Воздух',1.46,2,'weak'],
+    ['Вихревой узел','Воздух',1.62,3,'break'],
+    ['Буря небес','Воздух',1.90,4,'crit']
+  ]],
+  ['Самоцветик','🪲','Камень','Танк',59,13,13,7,null,null,[
+    ['Твёрдый панцирь','Камень',1.00,0,'none'],
+    ['Луч самоцвета','Камень',1.48,2,'break'],
+    ['Кристальный барьер','Камень',1.60,3,'heal'],
+    ['Алмазный разлом','Камень',1.90,4,'break']
+  ]],
+  ['Хомка','🐹','Камень','Танк',60,14,10,8,null,null,[
+    ['Щёчный удар','Камень',1.00,0,'none'],
+    ['Хомячий таран','Камень',1.50,2,'break'],
+    ['Земляной толчок','Камень',1.62,3,'weak'],
+    ['Лавинный наскок','Камень',1.90,4,'crit']
+  ]],
+  ['Грозовая Летяга','🐿️','Электро','Контроль',44,16,6,18,null,null,[
+    ['Искрящий прыжок','Электро',1.00,0,'none'],
+    ['Грозовое пике','Электро',1.48,2,'weak'],
+    ['Молниеносный вираж','Электро',1.65,3,'crit'],
+    ['Мегавольт','Электро',1.94,4,'crit']
+  ]],
+  ['Искрик','💡','Электро','Атака',42,17,6,20,null,null,[
+    ['Малый импульс','Электро',1.00,0,'none'],
+    ['Искровой рывок','Электро',1.52,2,'crit'],
+    ['Дуга напряжения','Электро',1.66,3,'weak'],
+    ['Сверхзаряд','Электро',1.96,4,'crit']
+  ]],
+  ['Плюх','🫧','Вода','Лечение',55,14,8,9,null,null,[
+    ['Пузырьковый удар','Вода',1.00,0,'none'],
+    ['Большой всплеск','Вода',1.46,2,'heal'],
+    ['Освежающий поток','Вода',1.58,3,'heal'],
+    ['Цунами духа','Вода',1.86,4,'heal']
+  ]],
+  ['Кассиан','🦅','Воздух','Атака',50,18,7,14,null,null,[
+    ['Удар когтем','Воздух',1.00,0,'none'],
+    ['Крылатый удар','Воздух',1.52,2,'crit'],
+    ['Стремительный спуск','Воздух',1.68,3,'break'],
+    ['Ураган крыльев','Воздух',1.96,4,'crit']
+  ]],
+  ['Златозуб','🐯','Камень','Танк',61,15,11,8,null,null,[
+    ['Клыкастый выпад','Камень',1.00,0,'none'],
+    ['Золотой клык','Камень',1.50,2,'break'],
+    ['Каменный рык','Камень',1.64,3,'weak'],
+    ['Сокрушение скал','Камень',1.94,4,'crit']
+  ]],
+  ['Рикель','🌒','Тьма','Контроль',50,17,8,15,null,null,[
+    ['Тёмный штрих','Тьма',1.00,0,'none'],
+    ['Теневой выпад','Тьма',1.50,2,'weak'],
+    ['Покров ночи','Тьма',1.66,3,'break'],
+    ['Затмение бездны','Тьма',1.95,4,'crit']
+  ]]
+];
+
+const pets = rawPets.map(([name,icon,type,role,hp,atk,def,spd,form2,form3,attacksList])=>{
+  const attacks = attacksList.map(([atkName,atkType,mult,maxCd,effect], idx)=>({
+    id: `atk${idx}`,
+    name: atkName,
+    type: atkType,
+    mult,
+    maxCd,
+    effect
+  }));
+  return {
+    name,icon,type,role,hp,atk,def,spd,
+    move: attacks[1].name,
+    effect: attacks[1].effect,
+    form2,form3,
+    attacks
+  };
+});
+
+const bosses = [
+  ['Медузарь','🪼','Вода',70,14,8,8,0,''],
+  ['Колючебраз','🦔','Природа',78,16,9,9,18,''],
+  ['Лавожаба','🐸','Огонь',87,17,10,7,23,''],
+  ['Теневой Кит','🐋','Тьма',94,18,10,9,27,''],
+  ['Громовой Кирин','🦄','Электро',95,19,10,16,30,''],
+  ['Аурелион','🦁','Свет',105,21,11,13,37,''],
+  ['Златозуб','🐯','Камень',90,19,11,10,28,''],
+  ['Хронарх','⏳','Волшебный',86,19,9,12,12,'clock'],
+  ['Тарракс','🦎','Камень',91,18,11,8,14,'weakspot']
+].map(([name,icon,type,hp,atk,def,spd,shield,mechanic])=>({
+  name,icon,type,hp,atk,def,spd,shield,mechanic,
+  role:'Босс',move:'Мощный удар',effect:'crit',
+  attacks:[
+    {id:'atk0',name:'Удар щупальцем',type,mult:1.0,maxCd:0,effect:'none'},
+    {id:'atk1',name:'Мощный удар',type,mult:1.52,maxCd:2,effect:'crit'},
+    {id:'atk2',name:'Стихийный разряд',type,mult:1.65,maxCd:3,effect:'weak'},
+    {id:'atk3',name:'Ярость босса',type,mult:1.90,maxCd:4,effect:'break'}
+  ]
+}));
+
+const types = {
+  'Огонь':[['Природа','Лёд'],['Вода','Огонь','Камень']],
+  'Вода':[['Огонь','Камень'],['Вода','Природа']],
+  'Природа':[['Вода','Камень'],['Огонь','Природа','Воздух']],
+  'Электро':[['Вода','Воздух'],['Электро','Природа','Камень']],
+  'Камень':[['Огонь','Лёд','Воздух','Электро','Волшебный'],['Камень']],
+  'Воздух':[['Природа'],['Электро','Камень','Волшебный']],
+  'Лёд':[['Природа','Воздух'],['Огонь','Лёд','Вода']],
+  'Свет':[['Тьма','Волшебный'],['Свет','Огонь']],
+  'Тьма':[['Свет'],['Тьма','Огонь','Волшебный']],
+  'Волшебный':[['Тьма','Воздух'],['Свет','Камень']],
+  'Обычный':[[],['Камень']]
+};
+
+const allMoveTypes = Object.keys(types);
+
+const typeFx = {
+  'Огонь':{icon:'🔥',aura:'#ff8e5e',main:'#ff683b',dark:'#9c2814',light:'#ffd08a'},
+  'Вода':{icon:'💧',aura:'#6ed3ff',main:'#38b6ff',dark:'#165a96',light:'#bfefff'},
+  'Природа':{icon:'🌿',aura:'#84eb9c',main:'#47cf73',dark:'#1d733d',light:'#c8ffd8'},
+  'Электро':{icon:'⚡',aura:'#ffe46b',main:'#ffd026',dark:'#9c6e05',light:'#fff4ad'},
+  'Камень':{icon:'🪨',aura:'#d9b38c',main:'#a68263',dark:'#5c4230',light:'#edd5b9'},
+  'Воздух':{icon:'🌪️',aura:'#b8f0ff',main:'#7ed8f7',dark:'#38789e',light:'#e8fbff'},
+  'Лёд':{icon:'❄️',aura:'#a6e8ff',main:'#6ad4ff',dark:'#2674a6',light:'#dcf6ff'},
+  'Свет':{icon:'✨',aura:'#fff2a6',main:'#ffe373',dark:'#9e7d19',light:'#fffbe0'},
+  'Тьма':{icon:'🌑',aura:'#b388ff',main:'#7b4dff',dark:'#361b82',light:'#d8c2ff'},
+  'Волшебный':{icon:'🔮',aura:'#e09eff',main:'#c46bff',dark:'#69279e',light:'#f3d4ff'},
+  'Обычный':{icon:'💫',aura:'#c3aaff',main:'#9c82e8',dark:'#513f8c',light:'#e6dcff'}
+};
+
+// Уникальные 3D-иллюстрации существ: у каждого питомца и босса свой силуэт, хвост, уши/крылья/гребень и окрас
+const uniquePetVisuals = {
+  'Уголёк': {
+    c1:'#ff8e47', c2:'#d9381e', c3:'#5c1218', belly:'#ffd494', accent:'#ffbe44',
+    bodyRx:28, bodyRy:25.5, bodyCy:57,
+    tail:`<path d="M24 68 C7 66 4 47 16 42 C24 39 26 52 20 55 C14 58 17 65 25 63 Z" fill="url(#BODY)" stroke="#181126" stroke-width="3" stroke-linejoin="round"/>`,
+    headgear:`<path d="M27 33 L20 12 L40 25 Z" fill="url(#BODY)" stroke="#181126" stroke-width="3" stroke-linejoin="round"/><path d="M73 33 L80 12 L60 25 Z" fill="url(#BODY)" stroke="#181126" stroke-width="3" stroke-linejoin="round"/><path d="M50 30 L45 19 L50 23 L55 19 Z" fill="#ffbe44" stroke="#181126" stroke-width="2.2" stroke-linejoin="round"/>`,
+    markings:`<path d="M35 42 L40 47 L44 43 M56 43 L60 47 L65 42" fill="none" stroke="#5c1218" stroke-width="2.4" stroke-linecap="round"/>`,
+    mouth:`<path d="M46 62 Q51 67 56 62" fill="none" stroke="#181126" stroke-width="2.7" stroke-linecap="round"/>`
+  },
+  'Нарви': {
+    c1:'#7be0ff', c2:'#2796e8', c3:'#114585', belly:'#e8fbff', accent:'#54f2d8',
+    bodyRx:25.5, bodyRy:28, bodyCy:56,
+    tail:`<path d="M24 72 C10 78 6 66 15 62 C9 56 17 48 25 57 Z" fill="url(#SHADE)" stroke="#181126" stroke-width="3" stroke-linejoin="round"/>`,
+    headgear:`<path d="M50 28 L50 7 L55 28 Z" fill="url(#ACCENT)" stroke="#181126" stroke-width="2.6" stroke-linejoin="round"/><path d="M25 46 C13 42 12 56 24 56 Z" fill="url(#SHADE)" stroke="#181126" stroke-width="2.8"/>`,
+    markings:`<path d="M32 61 Q38 58 43 62 M58 62 Q63 58 69 61" fill="none" stroke="#2796e8" stroke-width="2" stroke-linecap="round" opacity=".7"/>`,
+    mouth:`<path d="M47 62 Q51 65.5 55 62" fill="none" stroke="#181126" stroke-width="2.5" stroke-linecap="round"/>`
+  },
+  'Капуша': {
+    c1:'#ffa94d', c2:'#e86f1c', c3:'#782e0b', belly:'#fff2b2', accent:'#63e068',
+    bodyRx:30, bodyRy:25, bodyCy:58,
+    tail:`<circle cx="20" cy="64" r="7.5" fill="url(#ACCENT)" stroke="#181126" stroke-width="2.8"/>`,
+    headgear:`<path d="M50 33 C46 17 31 14 27 22 C37 22 44 26 48 33 Z" fill="url(#ACCENT)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/><path d="M51 33 C56 16 71 13 75 21 C65 22 58 26 53 33 Z" fill="url(#ACCENT)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/>`,
+    markings:`<circle cx="51" cy="40" r="2.2" fill="#782e0b" opacity=".45"/>`,
+    mouth:`<path d="M45 62 Q51 68 57 62" fill="none" stroke="#181126" stroke-width="2.7" stroke-linecap="round"/>`
+  },
+  'Сова': {
+    c1:'#b8e6ff', c2:'#5ca8db', c3:'#284e7d', belly:'#f2fbff', accent:'#ffd166',
+    bodyRx:27.5, bodyRy:27.5, bodyCy:56,
+    tail:`<path d="M24 54 C8 46 8 68 24 68 Z" fill="url(#SHADE)" stroke="#181126" stroke-width="3" stroke-linejoin="round"/><path d="M76 54 C92 46 92 68 76 68 Z" fill="url(#SHADE)" stroke="#181126" stroke-width="3" stroke-linejoin="round"/>`,
+    headgear:`<path d="M28 32 L22 14 L41 25 Z" fill="url(#BODY)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/><path d="M72 32 L78 14 L59 25 Z" fill="url(#BODY)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/>`,
+    markings:`<circle cx="40" cy="49" r="7.5" fill="none" stroke="#284e7d" stroke-width="2.2"/><circle cx="62" cy="49" r="7.5" fill="none" stroke="#284e7d" stroke-width="2.2"/>`,
+    mouth:`<polygon points="51,53 46,60 56,60" fill="#ffb703" stroke="#181126" stroke-width="2.2" stroke-linejoin="round"/>`
+  },
+  'Броненосец': {
+    c1:'#d4b294', c2:'#967052', c3:'#4d3423', belly:'#f5e4d0', accent:'#e8c39e',
+    bodyRx:29.5, bodyRy:25.5, bodyCy:57,
+    tail:`<path d="M22 68 L8 73 L15 62 Z" fill="url(#SHADE)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/>`,
+    headgear:`<path d="M25 52 C27 29 73 29 75 52" fill="none" stroke="url(#SHADE)" stroke-width="7" stroke-linecap="round"/><path d="M25 52 C27 29 73 29 75 52" fill="none" stroke="#181126" stroke-width="3" stroke-linecap="round"/><path d="M36 33 L36 41 M50 31 L50 40 M64 33 L64 41" stroke="#181126" stroke-width="2.4" stroke-linecap="round"/>`,
+    markings:``,
+    mouth:`<path d="M46 63 Q51 66.5 56 63" fill="none" stroke="#181126" stroke-width="2.5" stroke-linecap="round"/>`
+  },
+  'Песец': {
+    c1:'#e8f8ff', c2:'#8fd3f4', c3:'#3b7ea1', belly:'#ffffff', accent:'#bceeff',
+    bodyRx:27.5, bodyRy:25.5, bodyCy:57,
+    tail:`<path d="M22 70 C2 72 1 48 18 48 C25 48 25 60 19 62 Z" fill="#ffffff" stroke="#181126" stroke-width="3" stroke-linejoin="round"/>`,
+    headgear:`<path d="M27 33 L18 10 L41 24 Z" fill="url(#BODY)" stroke="#181126" stroke-width="3" stroke-linejoin="round"/><path d="M73 33 L82 10 L59 24 Z" fill="url(#BODY)" stroke="#181126" stroke-width="3" stroke-linejoin="round"/><path d="M29 29 L22 15 L37 24 Z" fill="#8fd3f4"/><path d="M71 29 L78 15 L63 24 Z" fill="#8fd3f4"/>`,
+    markings:``,
+    mouth:`<path d="M46 62 Q51 67 56 62" fill="none" stroke="#181126" stroke-width="2.6" stroke-linecap="round"/>`
+  },
+  'Электрический скат': {
+    c1:'#fff078', c2:'#f5b800', c3:'#8c5800', belly:'#fffbe0', accent:'#5ce1ff',
+    bodyRx:31, bodyRy:23.5, bodyCy:58,
+    tail:`<path d="M20 62 Q8 68 4 58" fill="none" stroke="#ffd026" stroke-width="3.5" stroke-linecap="round"/>`,
+    headgear:`<path d="M22 52 C8 40 12 24 30 34 Z" fill="url(#BODY)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/><path d="M78 52 C92 40 88 24 70 34 Z" fill="url(#BODY)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/>`,
+    markings:`<circle cx="38" cy="40" r="2.5" fill="#fffbe0" opacity=".85"/><circle cx="64" cy="40" r="2.5" fill="#fffbe0" opacity=".85"/>`,
+    mouth:`<path d="M46 62 Q51 66.5 56 62" fill="none" stroke="#181126" stroke-width="2.5" stroke-linecap="round"/>`
+  },
+  'Звёздный ирбис': {
+    c1:'#e8a8ff', c2:'#9d4edd', c3:'#431778', belly:'#fceaff', accent:'#ffe066',
+    bodyRx:28, bodyRy:26, bodyCy:57,
+    tail:`<path d="M22 69 C6 72 4 50 17 47 C23 46 23 56 17 58" fill="none" stroke="url(#BODY)" stroke-width="5.5" stroke-linecap="round"/><circle cx="17" cy="47" r="4" fill="url(#ACCENT)" stroke="#181126" stroke-width="2"/>`,
+    headgear:`<path d="M28 33 L23 15 L40 25 Z" fill="url(#BODY)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/><path d="M72 33 L77 15 L60 25 Z" fill="url(#BODY)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/><path d="M51 34 L53 40 L59 40 L54 44 L56 50 L51 46 L46 50 L48 44 L43 40 L49 40 Z" fill="url(#ACCENT)" opacity=".85"/>`,
+    markings:`<circle cx="33" cy="41" r="2.3" fill="#431778" opacity=".55"/><circle cx="69" cy="41" r="2.3" fill="#431778" opacity=".55"/>`,
+    mouth:`<path d="M46 62 Q51 67 56 62" fill="none" stroke="#181126" stroke-width="2.6" stroke-linecap="round"/>`
+  },
+  'Ветролис': {
+    c1:'#c4f5ff', c2:'#48bfe3', c3:'#1e5f8a', belly:'#f0fcff', accent:'#ff9e6d',
+    bodyRx:27.5, bodyRy:26, bodyCy:57,
+    tail:`<path d="M22 68 C5 62 7 42 21 48 C26 50 22 60 16 58" fill="none" stroke="url(#BODY)" stroke-width="5" stroke-linecap="round"/>`,
+    headgear:`<path d="M27 33 L19 11 L41 25 Z" fill="url(#BODY)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/><path d="M73 33 L81 11 L59 25 Z" fill="url(#BODY)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/><path d="M50 30 L56 17 L61 27" fill="none" stroke="url(#ACCENT)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+    markings:``,
+    mouth:`<path d="M46 62 Q51 67 56 62" fill="none" stroke="#181126" stroke-width="2.6" stroke-linecap="round"/>`
+  },
+  'Самоцветик': {
+    c1:'#8ce99a', c2:'#2f9e44', c3:'#144d22', belly:'#ebfbee', accent:'#74c0fc',
+    bodyRx:28.5, bodyRy:25.5, bodyCy:57,
+    tail:``,
+    headgear:`<polygon points="50,12 58,28 50,35 42,28" fill="url(#ACCENT)" stroke="#181126" stroke-width="2.6" stroke-linejoin="round"/><path d="M35 34 L29 22 M67 34 L73 22" stroke="#181126" stroke-width="3" stroke-linecap="round"/>`,
+    markings:`<polygon points="51,38 56,43 51,48 46,43" fill="url(#ACCENT)" opacity=".7"/>`,
+    mouth:`<path d="M46 62 Q51 66.5 56 62" fill="none" stroke="#181126" stroke-width="2.5" stroke-linecap="round"/>`
+  },
+  'Хомка': {
+    c1:'#e6ccb2', c2:'#b08968', c3:'#5c4028', belly:'#fff8f0', accent:'#ff9eae',
+    bodyRx:29.5, bodyRy:25, bodyCy:58,
+    tail:`<circle cx="21" cy="67" r="4.5" fill="url(#SHADE)" stroke="#181126" stroke-width="2.5"/>`,
+    headgear:`<circle cx="28" cy="31" r="8" fill="url(#BODY)" stroke="#181126" stroke-width="2.8"/><circle cx="74" cy="31" r="8" fill="url(#BODY)" stroke="#181126" stroke-width="2.8"/><circle cx="28" cy="31" r="4" fill="#ffb3c1"/><circle cx="74" cy="31" r="4" fill="#ffb3c1"/>`,
+    markings:``,
+    mouth:`<path d="M45 62 Q48 66 51 63 Q54 66 57 62" fill="none" stroke="#181126" stroke-width="2.5" stroke-linecap="round"/>`
+  },
+  'Грозовая Летяга': {
+    c1:'#ffe066', c2:'#f08c00', c3:'#7a3e00', belly:'#fff9db', accent:'#74c0fc',
+    bodyRx:27.5, bodyRy:25.5, bodyCy:57,
+    tail:`<path d="M22 67 C4 74 2 52 18 50 Z" fill="url(#SHADE)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/>`,
+    headgear:`<path d="M25 46 L10 38 L24 35 Z" fill="url(#ACCENT)" stroke="#181126" stroke-width="2.5" stroke-linejoin="round"/><path d="M77 46 L92 38 L78 35 Z" fill="url(#ACCENT)" stroke="#181126" stroke-width="2.5" stroke-linejoin="round"/><circle cx="30" cy="31" r="6.5" fill="url(#BODY)" stroke="#181126" stroke-width="2.6"/><circle cx="72" cy="31" r="6.5" fill="url(#BODY)" stroke="#181126" stroke-width="2.6"/>`,
+    markings:``,
+    mouth:`<path d="M46 62 Q51 67 56 62" fill="none" stroke="#181126" stroke-width="2.6" stroke-linecap="round"/>`
+  },
+  'Искрик': {
+    c1:'#fff3bf', c2:'#fcc419', c3:'#8f5d00', belly:'#ffffff', accent:'#ff6b6b',
+    bodyRx:26.5, bodyRy:26.5, bodyCy:57,
+    tail:`<polygon points="22,63 10,56 17,52 8,44 24,54" fill="url(#ACCENT)" stroke="#181126" stroke-width="2.5" stroke-linejoin="round"/>`,
+    headgear:`<polygon points="50,9 56,22 65,18 57,31 43,31 35,18 44,22" fill="url(#BODY)" stroke="#181126" stroke-width="2.6" stroke-linejoin="round"/>`,
+    markings:``,
+    mouth:`<path d="M46 62 Q51 67.5 56 62" fill="none" stroke="#181126" stroke-width="2.6" stroke-linecap="round"/>`
+  },
+  'Плюх': {
+    c1:'#a5f3fc', c2:'#06b6d4', c3:'#155e75', belly:'#ecfeff', accent:'#ffffff',
+    bodyRx:29, bodyRy:26, bodyCy:57,
+    tail:`<circle cx="19" cy="65" r="6" fill="url(#BODY)" stroke="#181126" stroke-width="2.6"/>`,
+    headgear:`<circle cx="51" cy="21" r="6.5" fill="url(#BODY)" stroke="#181126" stroke-width="2.6"/><circle cx="63" cy="26" r="4" fill="url(#ACCENT)" stroke="#181126" stroke-width="2.2"/>`,
+    markings:`<circle cx="35" cy="40" r="2.2" fill="#ffffff" opacity=".8"/><circle cx="67" cy="41" r="1.8" fill="#ffffff" opacity=".8"/>`,
+    mouth:`<ellipse cx="51" cy="62" rx="3.2" ry="2.5" fill="#155e75"/>`
+  },
+  'Кассиан': {
+    c1:'#ffd8a8', c2:'#e8590c', c3:'#6e2105', belly:'#fff4e6', accent:'#ffe066',
+    bodyRx:27.5, bodyRy:26.5, bodyCy:56,
+    tail:`<path d="M23 66 L9 74 L14 63 L8 58 L24 58 Z" fill="url(#SHADE)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/>`,
+    headgear:`<path d="M32 32 L38 14 L45 29 L51 12 L57 29 L64 14 L70 32 Z" fill="url(#ACCENT)" stroke="#181126" stroke-width="2.5" stroke-linejoin="round"/>`,
+    markings:``,
+    mouth:`<path d="M47 58 L51 64 L55 58 Z" fill="#f59f00" stroke="#181126" stroke-width="2.2" stroke-linejoin="round"/>`
+  },
+  'Златозуб': {
+    c1:'#ffd43b', c2:'#d97706', c3:'#6b3405', belly:'#fff9db', accent:'#ffffff',
+    bodyRx:29, bodyRy:26, bodyCy:57,
+    tail:`<path d="M22 69 C6 69 6 50 18 52" fill="none" stroke="url(#SHADE)" stroke-width="5" stroke-linecap="round"/>`,
+    headgear:`<circle cx="29" cy="31" r="7" fill="url(#BODY)" stroke="#181126" stroke-width="2.8"/><circle cx="73" cy="31" r="7" fill="url(#BODY)" stroke="#181126" stroke-width="2.8"/>`,
+    markings:`<path d="M36 41 L38 45 L41 41 M61 41 L64 45 L66 41" fill="none" stroke="#6b3405" stroke-width="2.4" stroke-linecap="round"/>`,
+    mouth:`<path d="M45 61 Q51 66 57 61" fill="none" stroke="#181126" stroke-width="2.6" stroke-linecap="round"/><polygon points="46,62 48,66 50,62" fill="#ffffff" stroke="#181126" stroke-width="1.6"/><polygon points="52,62 54,66 56,62" fill="#ffffff" stroke="#181126" stroke-width="1.6"/>`
+  },
+  'Рикель': {
+    c1:'#b197fc', c2:'#5f3dc4', c3:'#271359', belly:'#e5dbff', accent:'#ffd43b',
+    bodyRx:28, bodyRy:26.5, bodyCy:56,
+    tail:`<path d="M22 68 C5 65 6 44 20 48 C25 50 22 59 16 57" fill="none" stroke="url(#SHADE)" stroke-width="5" stroke-linecap="round"/>`,
+    headgear:`<path d="M27 33 L18 11 L41 25 Z" fill="url(#SHADE)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/><path d="M73 33 L82 11 L59 25 Z" fill="url(#SHADE)" stroke="#181126" stroke-width="2.8" stroke-linejoin="round"/><path d="M51 15 A8 8 0 1 0 51 29 A6 6 0 1 1 51 15 Z" fill="url(#ACCENT)" stroke="#181126" stroke-width="2"/>`,
+    markings:``,
+    mouth:`<path d="M46 62 Q51 66.5 56 62" fill="none" stroke="#181126" stroke-width="2.6" stroke-linecap="round"/>`
+  }
+};
+
+function renderCreatureArt(entity, flip=false){
+  const pal=typeFx[entity.type]||typeFx['Обычный'];
+  const preset=uniquePetVisuals[entity.name];
+  const uid=`pet_${entity.name.replace(/[^a-zA-Zа-яА-Я0-9]/g,'_')}_${flip?'r':'l'}`;
+  const c1=preset?preset.c1:pal.light;
+  const c2=preset?preset.c2:pal.main;
+  const c3=preset?preset.c3:pal.dark;
+  const belly=preset?preset.belly:pal.light;
+  const accent=preset?preset.accent:pal.aura;
+  const bodyRx=preset?preset.bodyRx:28.5;
+  const bodyRy=preset?preset.bodyRy:26.5;
+  const bodyCy=preset?preset.bodyCy:56;
+
+  const replaceGradRefs=(frag)=>frag
+    .replaceAll('url(#BODY)',`url(#${uid}_body)`)
+    .replaceAll('url(#SHADE)',`url(#${uid}_shade)`)
+    .replaceAll('url(#ACCENT)',`url(#${uid}_accent)`);
+
+  const tail=preset?replaceGradRefs(preset.tail):`<ellipse cx="20" cy="69" rx="12" ry="7.5" transform="rotate(-26 20 69)" fill="url(#${uid}_shade)" stroke="#181126" stroke-width="3"/>`;
+  const headgear=preset?replaceGradRefs(preset.headgear):`<ellipse cx="25" cy="24" rx="9.5" ry="12.5" transform="rotate(-18 25 24)" fill="url(#${uid}_body)" stroke="#181126" stroke-width="3"/><ellipse cx="75" cy="24" rx="9.5" ry="12.5" transform="rotate(18 75 24)" fill="url(#${uid}_body)" stroke="#181126" stroke-width="3"/>`;
+  const markings=preset?replaceGradRefs(preset.markings):'';
+  const mouth=preset?replaceGradRefs(preset.mouth):`<polygon points="51,54 47,58 55,58" fill="#181126"/><path d="M45 62 Q51 67.5 57 62" fill="none" stroke="#181126" stroke-width="2.7" stroke-linecap="round"/>`;
+
+  const isBoss=entity.role==='Босс';
+  const crown=isBoss?`<path d="M34 16 L41 5 L50 13 L59 5 L66 16 Z" fill="url(#${uid}_gold)" stroke="#181126" stroke-width="2.5" stroke-linejoin="round"/>`:'';
+  const transformAttr=flip?' transform="translate(100,0) scale(-1,1)"':'';
+
+  return `<svg class="creature-svg" style="--glow:${accent}55" viewBox="0 0 100 100" role="img" aria-label="${entity.name}">
+    <defs>
+      <radialGradient id="${uid}_body" cx="35%" cy="28%" r="72%">
+        <stop offset="0%" stop-color="${c1}"/>
+        <stop offset="50%" stop-color="${c2}"/>
+        <stop offset="100%" stop-color="${c3}"/>
+      </radialGradient>
+      <linearGradient id="${uid}_shade" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="${c2}"/>
+        <stop offset="100%" stop-color="${c3}"/>
+      </linearGradient>
+      <radialGradient id="${uid}_accent" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="55%" stop-color="${accent}"/>
+        <stop offset="100%" stop-color="${c3}"/>
+      </radialGradient>
+      <radialGradient id="${uid}_belly" cx="45%" cy="35%" r="65%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="68%" stop-color="${belly}"/>
+        <stop offset="100%" stop-color="${c2}" stop-opacity=".55"/>
+      </radialGradient>
+      <linearGradient id="${uid}_gold" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="#fff0a6"/>
+        <stop offset="100%" stop-color="#e39d24"/>
+      </linearGradient>
+    </defs>
+    <g${transformAttr}>
+      ${tail}
+      ${headgear}
+      ${crown}
+      <ellipse cx="50" cy="${bodyCy}" rx="${bodyRx}" ry="${bodyRy}" fill="url(#${uid}_body)" stroke="#181126" stroke-width="3.2"/>
+      <path d="M30 43 C37 32 57 31 68 40" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+      ${markings}
+      <ellipse cx="52" cy="64" rx="16.5" ry="13" fill="url(#${uid}_belly)" opacity=".92"/>
+      <ellipse cx="34" cy="79" rx="9.5" ry="6.5" fill="url(#${uid}_shade)" stroke="#181126" stroke-width="3"/>
+      <ellipse cx="66" cy="79" rx="9.5" ry="6.5" fill="url(#${uid}_shade)" stroke="#181126" stroke-width="3"/>
+      <circle cx="40" cy="49" r="5.5" fill="#ffffff" stroke="#181126" stroke-width="2.4"/>
+      <circle cx="62" cy="49" r="5.5" fill="#ffffff" stroke="#181126" stroke-width="2.4"/>
+      <circle cx="41.8" cy="49" r="2.7" fill="#171026"/>
+      <circle cx="63.8" cy="49" r="2.7" fill="#171026"/>
+      <circle cx="42.8" cy="47.2" r="1.2" fill="#ffffff"/>
+      <circle cx="64.8" cy="47.2" r="1.2" fill="#ffffff"/>
+      <circle cx="40.3" cy="50.6" r=".7" fill="#ffffff" opacity=".75"/>
+      <circle cx="62.3" cy="50.6" r=".7" fill="#ffffff" opacity=".75"/>
+      <ellipse cx="31.5" cy="56" rx="4.5" ry="2.8" fill="#ff8ea1" opacity=".75"/>
+      <ellipse cx="70.5" cy="56" rx="4.5" ry="2.8" fill="#ff8ea1" opacity=".75"/>
+      ${mouth}
+    </g>
+  </svg>`;
+}
+
+const rarities = {
+  common:{label:'Обычная',cls:'rar-common',salvage:20,weight:58,multRange:[1.25,1.45]},
+  rare:{label:'Редкая',cls:'rar-rare',salvage:45,weight:27,multRange:[1.50,1.72]},
+  epic:{label:'Эпическая',cls:'rar-epic',salvage:90,weight:11,multRange:[1.78,2.05]},
+  legendary:{label:'Легендарная',cls:'rar-legendary',salvage:180,weight:4,multRange:[2.12,2.50]}
+};
+
+const movePrefixes = [
+  'Искрящий','Стремительный','Мощный','Скрытый','Яростный','Тёмный','Сияющий','Бурный','Точный','Глубинный',
+  'Вихревой','Дробящий','Звёздный','Острый','Хрустальный','Пламенный','Призрачный','Грозовой','Сумеречный','Небесный',
+  'Кровавый','Ледяной','Каменный','Дикий','Взрывной','Смертоносный','Стойкий','Безжалостный','Светоносный','Магический',
+  'Ртутный','Сокрушительный','Бешеный','Тайный','Спиральный','Режущий','Тяжёлый','Янтарный','Коронный','Астральный'
+];
+
+const moveRoots = {
+  'Огонь':['вспышки','угля','жара','пепла','пламени','огня','искор','вулкана'],
+  'Вода':['волны','прилива','потока','брызг','глубины','гейзера','вихря','тумана'],
+  'Природа':['корня','лианы','листа','пыльцы','споры','ростка','бутона','чащи'],
+  'Электро':['разряда','молнии','дуги','импульса','тока','грозы','заряда','искры'],
+  'Камень':['валуна','плиты','скалы','обвала','гравия','панциря','глыбы','осколка'],
+  'Воздух':['ветра','порыва','шквала','циклона','бриза','смерча','потока','крыла'],
+  'Лёд':['инея','льдины','вьюги','мороза','метели','кристалла','града','холода'],
+  'Свет':['луча','сияния','блика','рассвета','ореола','света','искры','призмы'],
+  'Тьма':['тени','мрака','бездны','ночи','сумерек','потока','призрака','разлома'],
+  'Волшебный':['чар','астры','руны','эфира','тайны','магии','сферы','миража'],
+  'Обычный':['удара','толчка','выпада','рывка','броска','хлопка','наскока','штриха']
+};
+
+const moveEffects = ['none','crit','weak','break','heal'];
+const effectLabels = {
+  none:'Без доп. эффекта',
+  crit:'Повышенный крит',
+  weak:'Ослабляет цель',
+  break:'Пробивает защиту',
+  heal:'Лечит атакующего'
+};
+
+// Генерируем ровно по 100 уникальных атак каждого типа (1100 атак всего)
+const moveTemplatesByType = {};
+const allMoveTemplates = [];
+
+allMoveTypes.forEach(mType=>{
+  const list=[];
+  const roots=moveRoots[mType]||['удара'];
+  for(let n=1;n<=100;n++){
+    const pref=movePrefixes[(n-1)%movePrefixes.length];
+    const root=roots[(n-1)%roots.length];
+    const eff=moveEffects[(n-1)%moveEffects.length];
+    const maxCd=n%10===1?0:2+((n-1)%3);
+    const baseMult=1.22+((n-1)%25)*0.024;
+    const id=`move_${mType}_${n}`;
+    const name=`${pref} удар ${root} #${n}`;
+    const tpl={id,name,type:mType,index:n,effect:eff,maxCd,baseMult:Number(baseMult.toFixed(2))};
+    list.push(tpl);
+    allMoveTemplates.push(tpl);
+  }
+  moveTemplatesByType[mType]=list;
+});
+
+function getMoveTemplate(id){
+  return allMoveTemplates.find(x=>x.id===id)||allMoveTemplates[0];
+}
+
+function calcMoveMult(tpl, rarity){
+  const rar=rarities[rarity]||rarities.common;
+  const [minR,maxR]=rar.multRange;
+  const ratio=(tpl.index-1)/99;
+  const span=minR+ratio*(maxR-minR);
+  return Number((span*(0.92+tpl.baseMult*0.12)).toFixed(2));
+}
+
+const itemCatalog = [
+  {id:'scr-norm',kind:'scroll',name:'Свиток быстрого толчка',icon:'📜',type:'Обычный',rarity:'common',power:1.12,desc:'+12% к силе приёмов · подходит всем'},
+  {id:'scr-fire',kind:'scroll',name:'Свиток вспышки',icon:'🔥',type:'Огонь',rarity:'rare',power:1.22,desc:'+22% к силе приёмов · стихия Огонь'},
+  {id:'scr-water',kind:'scroll',name:'Свиток прилива',icon:'💧',type:'Вода',rarity:'rare',power:1.22,desc:'+22% к силе приёмов · стихия Вода'},
+  {id:'scr-nature',kind:'scroll',name:'Свиток корней',icon:'🌿',type:'Природа',rarity:'rare',power:1.22,desc:'+22% к силе приёмов · стихия Природа'},
+  {id:'scr-elec',kind:'scroll',name:'Свиток молнии',icon:'⚡',type:'Электро',rarity:'epic',power:1.30,desc:'+30% к силе приёмов · стихия Электро'},
+  {id:'scr-myth',kind:'scroll',name:'Свиток звёздного импульса',icon:'✨',type:'Волшебный',rarity:'legendary',power:1.40,desc:'+40% к силе приёмов · стихия Волшебный'},
+  {id:'tal-iron',kind:'talisman',name:'Талисман панциря',icon:'🧿',rarity:'common',defBonus:3,hpBonus:10,desc:'+10 HP и +3 защиты'},
+  {id:'tal-swift',kind:'talisman',name:'Талисман ветра',icon:'🪶',rarity:'rare',spdBonus:4,critBonus:.06,desc:'+4 скорости и +6% шанс крита'},
+  {id:'tal-spark',kind:'talisman',name:'Талисман искры',icon:'🔮',rarity:'epic',atkBonus:4,sparkBonus:.25,desc:'+4 атаки и +25% искр за бой'},
+  {id:'tal-crown',kind:'talisman',name:'Талисман древнего зверя',icon:'👑',rarity:'legendary',atkBonus:6,defBonus:5,hpBonus:20,desc:'+20 HP, +6 атаки и +5 защиты'}
+];
+
+function defaultState(){
+  return {
+    version:SAVE_SCHEMA_VERSION,
+    updatedAt:Date.now(),
+    sparks:160,
+    picked:0,
+    bossTeam:[0],
+    owned:{'Уголёк':{level:1,xp:0,customMove:null}},
+    equippedScroll:null,
+    equippedTalisman:null,
+    items:[],
+    learnedMoves:[],
+    pityEgg:0,
+    pityChest:0,
+    pityMoveBox:0
+  };
+}
+
+function normalizeState(parsed){
+  const base=defaultState();
+  if(!parsed||typeof parsed!=='object')return base;
+  const src=parsed.state&&typeof parsed.state==='object'?parsed.state:parsed;
+  const owned={};
+  const srcOwned=src.owned&&typeof src.owned==='object'&&Object.keys(src.owned).length?src.owned:base.owned;
+  for(const [k,v] of Object.entries(srcOwned)){
+    if(!pets.some(p=>p.name===k))continue;
+    const rec=v&&typeof v==='object'?v:{};
+    const lvl=Math.min(50,Math.max(1,Math.trunc(Number(rec.level))||1));
+    const xp=Math.max(0,Math.trunc(Number(rec.xp))||0);
+    const customMove=rec.customMove&&typeof rec.customMove==='object'&&rec.customMove.moveId
+      ?{uid:String(rec.customMove.uid||''),moveId:String(rec.customMove.moveId),rarity:String(rec.customMove.rarity||'common')}
+      :null;
+    owned[k]={level:lvl,xp,customMove};
+  }
+  if(!Object.keys(owned).length)owned['Уголёк']={level:1,xp:0,customMove:null};
+  const validTeam=Array.isArray(src.bossTeam)
+    ?src.bossTeam.map(Number).filter(i=>Number.isInteger(i)&&i>=0&&i<pets.length&&owned[pets[i].name]).slice(0,3)
+    :[];
+  const pickedIdx=(typeof src.picked==='number'&&src.picked>=0&&src.picked<pets.length&&owned[pets[src.picked].name])
+    ?src.picked
+    :pets.findIndex(p=>Boolean(owned[p.name]));
+  const finalPicked=pickedIdx>=0?pickedIdx:0;
+  if(!validTeam.includes(finalPicked))validTeam.unshift(finalPicked);
+
+  const items=Array.isArray(src.items)
+    ?src.items.filter(it=>it&&typeof it==='object'&&getItem(it.catalogId)).map(it=>({
+        uid:String(it.uid||`${it.catalogId}_${Math.random().toString(36).slice(2,7)}`),
+        catalogId:String(it.catalogId),
+        rarity:rarities[it.rarity]?it.rarity:'common'
+      }))
+    :[];
+
+  const learnedMoves=Array.isArray(src.learnedMoves)
+    ?src.learnedMoves.filter(m=>m&&typeof m==='object'&&m.moveId).map(m=>({
+        uid:String(m.uid||`${m.moveId}_${Math.random().toString(36).slice(2,7)}`),
+        moveId:String(m.moveId),
+        rarity:rarities[m.rarity]?m.rarity:'common'
+      }))
+    :[];
+
+  const sparks=Math.max(0,Math.trunc(Number(src.sparks)));
+  return {
+    version:SAVE_SCHEMA_VERSION,
+    updatedAt:Number(src.updatedAt)||Date.now(),
+    sparks:Number.isFinite(sparks)?sparks:base.sparks,
+    picked:finalPicked,
+    bossTeam:validTeam.slice(0,3),
+    owned,
+    equippedScroll:getItem(src.equippedScroll)?src.equippedScroll:null,
+    equippedTalisman:getItem(src.equippedTalisman)?src.equippedTalisman:null,
+    items,
+    learnedMoves,
+    pityEgg:Math.max(0,Math.trunc(Number(src.pityEgg))||0),
+    pityChest:Math.max(0,Math.trunc(Number(src.pityChest))||0),
+    pityMoveBox:Math.max(0,Math.trunc(Number(src.pityMoveBox))||0)
+  };
+}
+
+function tryParseJson(raw){
+  if(!raw)return null;
+  try{return JSON.parse(raw)}catch{return null}
+}
+
+function readWindowNameState(){
+  try{
+    if(typeof window==='undefined'||!window.name)return null;
+    if(!window.name.startsWith('TELEMON_SAVE_V3:'))return null;
+    return tryParseJson(window.name.slice('TELEMON_SAVE_V3:'.length));
+  }catch{return null}
+}
+
+function writeWindowNameState(payload){
+  try{
+    if(typeof window!=='undefined'){
+      window.name='TELEMON_SAVE_V3:'+payload;
+    }
+  }catch{}
+}
+
+function readHashState(){
+  try{
+    if(typeof window==='undefined'||!window.location||!window.location.hash)return null;
+    const h=window.location.hash;
+    const prefix='#telemon_v3=';
+    if(!h.startsWith(prefix))return null;
+    return decodeSaveCode(decodeURIComponent(h.slice(prefix.length)));
+  }catch{return null}
+}
+
+function writeHashState(){
+  try{
+    if(typeof window!=='undefined'&&window.location){
+      const code=encodeSaveCode();
+      if(code.length<180000){
+        window.history.replaceState(null,'','#telemon_v3='+encodeURIComponent(code));
+      }
+    }
+  }catch{}
+}
+
+const GH_CFG_KEY='telemon_gh_sync_v1';
+let ghSyncBusy=false;
+let ghSyncTimer=null;
+
+function getGhConfig(){
+  try{
+    const raw=localStorage.getItem(GH_CFG_KEY);
+    const parsed=raw?JSON.parse(raw):{};
+    return {
+      owner:String(parsed.owner||'').trim(),
+      repo:String(parsed.repo||'').trim(),
+      branch:String(parsed.branch||'main').trim()||'main',
+      path:String(parsed.path||'saves/progress.json').trim()||'saves/progress.json',
+      token:String(parsed.token||'').trim(),
+      autosync:Boolean(parsed.autosync)
+    };
+  }catch{
+    return {owner:'',repo:'',branch:'main',path:'saves/progress.json',token:'',autosync:false};
+  }
+}
+
+function setGhConfig(cfg){
+  try{
+    localStorage.setItem(GH_CFG_KEY,JSON.stringify({
+      owner:String(cfg.owner||'').trim(),
+      repo:String(cfg.repo||'').trim(),
+      branch:String(cfg.branch||'main').trim()||'main',
+      path:String(cfg.path||'saves/progress.json').trim()||'saves/progress.json',
+      token:String(cfg.token||'').trim(),
+      autosync:Boolean(cfg.autosync)
+    }));
+  }catch{}
+}
+
+function encodeUtf8Base64(str){
+  const bytes=new TextEncoder().encode(str);
+  let bin='';
+  for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function decodeUtf8Base64(b64){
+  const clean=String(b64||'').replace(/\s+/g,'');
+  const bin=atob(clean);
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+async function fetchGithubFile(cfg){
+  const url=`https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cfg.path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(cfg.branch)}`;
+  const headers={'Accept':'application/vnd.github+json'};
+  if(cfg.token)headers['Authorization']=`Bearer ${cfg.token}`;
+  const res=await fetch(url,{headers,cache:'no-store'});
+  if(res.status===404)return {exists:false,sha:null,state:null};
+  if(!res.ok){
+    const errText=await res.text().catch(()=>'');
+    throw new Error(`GitHub API ${res.status}: ${errText.slice(0,120)}`);
+  }
+  const data=await res.json();
+  const decodedJson=decodeUtf8Base64(data.content||'');
+  const norm=normalizeState(JSON.parse(decodedJson));
+  return {exists:true,sha:data.sha||null,state:norm};
+}
+
+async function pushGithubFile(cfg, stateObj){
+  if(!cfg.owner||!cfg.repo||!cfg.path||!cfg.token){
+    throw new Error('Укажите Owner, Repo, Path и Token');
+  }
+  const current=await fetchGithubFile(cfg).catch(err=>{
+    if(String(err.message||'').includes('404'))return {exists:false,sha:null};
+    throw err;
+  });
+  const url=`https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cfg.path.split('/').map(encodeURIComponent).join('/')}`;
+  const body={
+    message:`Save progress (${stateObj.sparks} sparks)`,
+    content:encodeUtf8Base64(JSON.stringify(stateObj,null,2)),
+    branch:cfg.branch
+  };
+  if(current.sha)body.sha=current.sha;
+  const res=await fetch(url,{
+    method:'PUT',
+    headers:{
+      'Accept':'application/vnd.github+json',
+      'Authorization':`Bearer ${cfg.token}`,
+      'Content-Type':'application/json'
+    },
+    body:JSON.stringify(body)
+  });
+  if(!res.ok){
+    const errText=await res.text().catch(()=>'');
+    throw new Error(`Ошибка записи на GitHub (${res.status}): ${errText.slice(0,140)}`);
+  }
+  return await res.json();
+}
+
+function applyImportedState(nextState, msg){
+  state=normalizeState(nextState);
+  currentEncounter=null;
+  F=null;
+  animating=false;
+  $('fx-layer').innerHTML='';
+  saveState({skipGh:true});
+  $('level').value=getPlayerLevel();
+  rollEncounter(false);
+  renderAll();
+  if(msg)toast(msg);
+}
+
+function scheduleGithubSync(){
+  const cfg=getGhConfig();
+  if(!cfg.autosync||!cfg.owner||!cfg.repo||!cfg.path||!cfg.token)return;
+  clearTimeout(ghSyncTimer);
+  ghSyncTimer=setTimeout(async()=>{
+    if(ghSyncBusy)return;
+    ghSyncBusy=true;
+    try{
+      await pushGithubFile(cfg,state);
+      const statusEl=$('save-status');
+      if(statusEl){
+        const t=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+        statusEl.textContent=`Сохранено на GitHub (${state.sparks} ✨) в ${t}`;
+        statusEl.style.color='var(--green)';
+      }
+    }catch(err){
+      const statusEl=$('save-status');
+      if(statusEl){
+        statusEl.textContent=`Локально (${state.sparks} ✨) · GitHub: ${err.message}`;
+        statusEl.style.color='var(--amber)';
+      }
+    }finally{
+      ghSyncBusy=false;
+    }
+  },800);
+}
+
+function loadState(){
+  try{
+    const candidates=[];
+    const pushRaw=(raw)=>{
+      const parsed=tryParseJson(raw);
+      if(parsed)candidates.push(normalizeState(parsed));
+    };
+    pushRaw(localStorage.getItem(STORAGE_KEY));
+    pushRaw(localStorage.getItem(BACKUP_KEY));
+    pushRaw(sessionStorage.getItem(SESSION_KEY));
+    pushRaw(typeof window!=='undefined'&&window.name&&window.name.startsWith('TELEMON_SAVE_V3:')?window.name.slice('TELEMON_SAVE_V3:'.length):null);
+    const hashState=readHashState();
+    if(hashState)candidates.push(normalizeState(hashState));
+
+    if(candidates.length){
+      candidates.sort((a,b)=>(Number(b.updatedAt)||0)-(Number(a.updatedAt)||0));
+      const best=candidates[0];
+      const payload=JSON.stringify(best);
+      try{localStorage.setItem(STORAGE_KEY,payload);localStorage.setItem(BACKUP_KEY,payload)}catch{}
+      try{sessionStorage.setItem(SESSION_KEY,payload)}catch{}
+      writeWindowNameState(payload);
+      return best;
+    }
+
+    const fresh=defaultState();
+    const payload=JSON.stringify(fresh);
+    try{localStorage.setItem(STORAGE_KEY,payload);localStorage.setItem(BACKUP_KEY,payload)}catch{}
+    try{sessionStorage.setItem(SESSION_KEY,payload)}catch{}
+    writeWindowNameState(payload);
+    return fresh;
+  }catch{return defaultState()}
+}
+
+let state=loadState();
+function saveState(opts={}){
+  try{
+    state.version=SAVE_SCHEMA_VERSION;
+    state.updatedAt=Date.now();
+    const payload=JSON.stringify(state);
+    try{localStorage.setItem(STORAGE_KEY,payload)}catch{}
+    try{localStorage.setItem(BACKUP_KEY,payload)}catch{}
+    try{sessionStorage.setItem(SESSION_KEY,payload)}catch{}
+    writeWindowNameState(payload);
+    writeHashState();
+    let lsOk=false;
+    try{
+      localStorage.setItem(STORAGE_KEY,payload);
+      lsOk=localStorage.getItem(STORAGE_KEY)!==null;
+    }catch{lsOk=false}
+    const statusEl=$('save-status');
+    if(statusEl){
+      const t=new Date(state.updatedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+      statusEl.textContent=lsOk?`Сохранено (${state.sparks} ✨) в ${t}`:`Только сессия (${state.sparks} ✨) в ${t}`;
+      statusEl.style.color=lsOk?'var(--green)':'var(--amber)';
+    }
+    if(!opts.skipGh)scheduleGithubSync();
+  }catch{}
+}
+
+function encodeSaveCode(){
+  const json=JSON.stringify(state);
+  const bytes=new TextEncoder().encode(json);
+  let bin='';
+  for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function decodeSaveCode(code){
+  const clean=String(code||'').trim();
+  if(!clean)throw new Error('Пустой код');
+  if(clean.startsWith('{')){
+    return normalizeState(JSON.parse(clean));
+  }
+  const bin=atob(clean);
+  const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  const json=new TextDecoder().decode(bytes);
+  return normalizeState(JSON.parse(json));
+}
+
+const $=id=>document.getElementById(id);
+const set=(id,v)=>{$(id).textContent=v};
+let F=null, animating=false, toastTimer=null;
+let currentEncounter=null;
+
+function toast(msg){
+  const el=$('toast');
+  el.textContent=msg;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{el.textContent=''},2700);
+}
+
+const asLevel=id=>Math.min(50,Math.max(1,Math.trunc(Number($(id).value))||1));
+const raid=()=>$('mode').value==='raid';
+const affinity=(a,b)=>{const [strong,weak]=types[a]||[[],[]];return strong.includes(b)?1.5:weak.includes(b)?.67:1};
+
+function getPlayerLevel(){
+  const pName=pets[state.picked].name;
+  return state.owned[pName]?.level??asLevel('level');
+}
+
+function pickSimilarEnemyLevel(playerLvl){
+  const deltas=[-1,0,0,1];
+  const delta=deltas[Math.floor(Math.random()*deltas.length)];
+  return Math.min(50,Math.max(1,playerLvl+delta));
+}
+
+function rollEncounter(avoidSame=false){
+  const isRaid=raid();
+  const pool=isRaid?bosses:pets.filter((_,idx)=>idx!==state.picked);
+  const candidates=avoidSame&&currentEncounter&&pool.length>1
+    ?pool.filter(p=>p.name!==currentEncounter.enemy.name)
+    :pool;
+  const enemy=candidates[Math.floor(Math.random()*candidates.length)]||pool[0]||pets[0];
+  const enemyLevel=pickSimilarEnemyLevel(getPlayerLevel());
+  currentEncounter={mode:isRaid?'raid':'duel',enemy,enemyLevel};
+  return currentEncounter;
+}
+
+function getCurrentEncounter(){
+  const isRaid=raid();
+  if(!currentEncounter||currentEncounter.mode!==(isRaid?'raid':'duel')){
+    return rollEncounter(false);
+  }
+  return currentEncounter;
+}
+
+function getItem(id){return itemCatalog.find(x=>x.id===id)||null}
+function getEquippedScroll(petObj){
+  const it=getItem(state.equippedScroll);
+  if(!it)return null;
+  if(it.type==='Обычный'||it.type===petObj.type)return it;
+  return null;
+}
+function getEquippedTalisman(){return getItem(state.equippedTalisman)}
+
+function buildPetAttacks(petObj, isPlayer){
+  const baseAttacks=petObj.attacks.map(a=>({...a}));
+  if(!isPlayer)return baseAttacks;
+  const rec=state.owned[petObj.name];
+  const cm=rec?.customMove;
+  if(!cm)return baseAttacks;
+  const tpl=getMoveTemplate(cm.moveId);
+  const mult=calcMoveMult(tpl, cm.rarity);
+  baseAttacks[1]={
+    id:'atk1',
+    name:tpl.name,
+    type:tpl.type,
+    mult,
+    maxCd:tpl.maxCd,
+    effect:tpl.effect,
+    rarity:cm.rarity
+  };
+  return baseAttacks;
+}
+
+function xpNeeded(lvl){return 40+lvl*20}
+function grantXp(petName,amount){
+  const rec=state.owned[petName];
+  if(!rec)return '';
+  rec.xp+=amount;
+  let ups=0;
+  while(rec.level<50&&rec.xp>=xpNeeded(rec.level)){
+    rec.xp-=xpNeeded(rec.level);
+    rec.level++;
+    ups++;
+  }
+  if(rec.level>=50)rec.xp=0;
+  $('level').value=rec.level;
+  return ups?` · уровень повышен до ${rec.level}!`:` · +${amount} опыта`;
+}
+
+function make(p,l,isPlayer=false){
+  const max=p.hp+l*3+(isPlayer?(getEquippedTalisman()?.hpBonus||0):0);
+  const atk=p.atk+l+(isPlayer?(getEquippedTalisman()?.atkBonus||0):0);
+  const def=p.def+l*.36+(isPlayer?(getEquippedTalisman()?.defBonus||0):0);
+  const spd=p.spd+(isPlayer?(getEquippedTalisman()?.spdBonus||0):0);
+  const attacks=buildPetAttacks(p,isPlayer);
+  return {
+    ...p,l,max,hp:max,atk,def,spd,attacks,
+    cds:[0,0,0,0],
+    weak:0,break:0,
+    shield:p.shield?Math.round(p.shield*(.8+l*.013)):0,
+    hide:false,gears:3,wounded:false,isPlayer
+  };
+}
+
+const displayName=p=>(p.l>=32?p.form3:p.l>=16?p.form2:null)||p.name;
+const log=(f,msg)=>f.log.push(msg);
+
+function getBossTeamIndices(){
+  const ownedIndices=pets.map((p,i)=>state.owned[p.name]?i:-1).filter(i=>i!==-1);
+  let list=Array.isArray(state.bossTeam)?state.bossTeam.filter(i=>ownedIndices.includes(i)).slice(0,3):[];
+  if(!list.includes(state.picked)&&ownedIndices.includes(state.picked)){
+    if(list.length>=3)list[0]=state.picked;
+    else list.unshift(state.picked);
+  }
+  if(!list.length&&ownedIndices.length)list=[ownedIndices[0]];
+  state.bossTeam=list;
+  return list;
+}
+
+function toggleBossTeamMember(idx){
+  if(!state.owned[pets[idx]?.name]){toast('Сначала открой этого питомца из яйца');return}
+  let list=[...getBossTeamIndices()];
+  const pos=list.indexOf(idx);
+  if(pos!==-1){
+    if(list.length<=1){toast('В отряде должен остаться хотя бы 1 питомец');return}
+    list.splice(pos,1);
+    if(state.picked===idx)state.picked=list[0];
+  }else{
+    if(list.length>=3){list.shift()}
+    list.push(idx);
+    state.picked=idx;
+  }
+  state.bossTeam=list;
+  saveState();
+  change(false);
+}
+
+function battle(p,b,l,m,isBossRaid=false){
+  const teamIndices=isBossRaid?getBossTeamIndices():[state.picked];
+  const roster=teamIndices.map(idx=>{
+    const petObj=pets[idx];
+    const petLvl=state.owned[petObj.name]?.level??l;
+    return {petIndex:idx,fighter:make(petObj,petLvl,true)};
+  });
+  const activePos=Math.max(0,roster.findIndex(x=>x.petIndex===state.picked));
+  return {
+    isBossRaid,
+    team:roster,
+    activePos,
+    a:roster[activePos].fighter,
+    b:make(b,m,false),
+    turn:0,
+    log:[],
+    end:'',
+    rewarded:false
+  };
+}
+
+function switchActiveBossPet(f,newPos,events=null){
+  if(!f||!f.isBossRaid||f.end||newPos===f.activePos)return false;
+  const nextEntry=f.team[newPos];
+  if(!nextEntry||nextEntry.fighter.hp<=0)return false;
+  f.activePos=newPos;
+  f.a=nextEntry.fighter;
+  state.picked=nextEntry.petIndex;
+  $('level').value=f.a.l;
+  saveState();
+  renderRoster();
+  log(f,`В бой против босса вступает ${displayName(f.a)} (${f.a.l} ур.)!`);
+  if(events){
+    events.push({kind:'switch',side:'a',fighter:f.a});
+  }
+  return true;
+}
+
+function pickEnemyAttack(fighter){
+  const roll=Math.random();
+  if(roll<0.42)return 'atk3';
+  if(roll<0.74)return 'atk2';
+  if(roll<0.92)return 'atk1';
+  return 'atk0';
+}
+
+function damage(f,a,b,move,rng,events){
+  if(!a.hp||!b.hp||move==='hide')return;
+  const idx=Number(move.replace('atk',''));
+  const atkObj=a.attacks[idx]||a.attacks[0];
+  const special=idx>0;
+  const scroll=a.isPlayer?getEquippedScroll(a):null;
+  const moveType=atkObj.type;
+  const elem=affinity(moveType,b.type);
+  const same=moveType===a.type?1.2:1;
+  const scrollMult=scroll?scroll.power:1;
+  const talCrit=a.isPlayer?(getEquippedTalisman()?.critBonus||0):0;
+
+  const isHeavyAttack=special||atkObj.mult>=1.65;
+  const speedDiff=Math.max(0,(b.spd-a.spd)*0.007);
+  const missChance=isHeavyAttack
+    ?Math.min(0.33,Math.max(0.15,(atkObj.mult>=1.90?0.24:0.17)+speedDiff-(a.isPlayer?talCrit*0.25:0)))
+    :Math.min(0.15,Math.max(0.05,0.075+speedDiff*0.5));
+  const missed=rng()<missChance;
+
+  if(missed){
+    log(f,`${displayName(a)}: ${atkObj.name} — ПРОМАХ! ${displayName(b)} уклоняется от тяжёлого удара.`);
+    if(events){
+      events.push({
+        kind:'miss',
+        attacker:a===f.a?'a':'b',
+        target:b===f.a?'a':'b',
+        special,
+        isHeavy:isHeavyAttack,
+        atkName:atkObj.name,
+        moveType
+      });
+    }
+    return;
+  }
+
+  const crit=rng()<((a.role==='Атака'?.18:.08)+talCrit+(atkObj.effect==='crit'?.18:0));
+  const weakened=a.weak>0?.76:1;
+  const armor=b.break>0?.55:1;
+  const wound=b.wounded?1.5:1;
+  const hideFactor=b.hide?.10:1.0;
+
+  let hit=Math.max(1,Math.round((a.atk*atkObj.mult*scrollMult*weakened-b.def*.48*armor)*elem*same*wound*(.90+rng()*.20)*(crit?1.48:1)*hideFactor*(b.role==='Танк'?.86:1)*(a.role==='Босс'&&f.turn>=13?1.25:1)));
+  if(a===f.a&&b.mechanic==='weakspot'&&special){
+    const ok=rng()<.54;
+    hit=Math.max(1,Math.round(hit*(ok?3:.5)));
+    log(f,ok?'Удар пришёлся в слабое место Тарракса: ×3.':'Слабое место Тарракса не задето: ×0,5.');
+  }
+  if(special&&b.mechanic==='clock'&&b.gears>0){
+    b.gears--;
+    log(f,`Шестерня Хронарха сломана. Осталось: ${b.gears}.`);
+    if(!b.gears){b.wounded=true;log(f,'Сломанное время: Хронарх уязвим, но теперь бьёт дважды.')}
+  }
+  const absorbed=Math.min(hit,b.shield);
+  b.shield-=absorbed;
+  const dmg=Math.min(b.hp,hit-absorbed);
+  b.hp-=dmg;
+  log(f,`${displayName(a)}: ${atkObj.name} → ${dmg} урона${b.hide?' (в укрытии · 10%)':''}${absorbed?` · ${absorbed} в щит`:''}${crit?' · крит':''}${elem>1?' · ×1,5 по стихии':elem<1?' · ×0,67 по стихии':''}.`);
+
+  let healed=0;
+  if(atkObj.effect==='weak')b.weak=3;
+  if(atkObj.effect==='break')b.break=3;
+  if(atkObj.effect==='heal'){
+    healed=Math.min(a.max-a.hp,Math.ceil(a.max*.13));
+    a.hp+=healed;
+    if(healed)log(f,`${displayName(a)} лечится на ${healed} HP.`);
+  }
+
+  if(events){
+    events.push({
+      kind:'attack',
+      attacker:a===f.a?'a':'b',
+      target:b===f.a?'a':'b',
+      special,
+      atkName:atkObj.name,
+      moveType,
+      dmg,
+      absorbed,
+      crit,
+      elem,
+      healed,
+      targetHp:b.hp,
+      targetMax:b.max,
+      targetShield:b.shield,
+      attackerHp:a.hp,
+      attackerMax:a.max
+    });
+  }
+}
+
+function step(f,move,rng=Math.random,collectEvents=false){
+  if(f.end)return [];
+  const events=collectEvents?[]:null;
+  const {a,b}=f, previous=b.hp;
+  f.turn++;
+  if(f.turn>36){f.end='draw';return events||[]}
+  const bm=pickEnemyAttack(b);
+  a.hide=move==='hide';
+  b.hide=false;
+  if(a.hide){
+    log(f,`${displayName(a)} укрывается (проходит только 10% урона).`);
+    if(events)events.push({kind:'hide',side:'a'});
+  }
+  const normal=a.spd>b.spd||(a.spd===b.spd&&rng()<.5);
+  const first=b.mechanic==='clock'&&b.wounded?!normal:normal;
+  if(first){damage(f,a,b,move,rng,events);damage(f,b,a,bm,rng,events)}
+  else{damage(f,b,a,bm,rng,events);damage(f,a,b,move,rng,events)}
+  if(b.mechanic==='clock'&&b.wounded)damage(f,b,a,'atk0',rng,events);
+  if(b.mechanic==='clock'&&b.gears>0&&b.hp>0&&f.turn%3===0&&b.hp<previous){b.hp=previous;log(f,'Хронарх вернул здоровье к началу хода.')}
+  for(const p of [a,b]){
+    p.weak=Math.max(0,p.weak-1);
+    p.break=Math.max(0,p.break-1);
+    if(p.hp>0&&p.role==='Лечение'){
+      const before=p.hp;
+      p.hp=Math.min(p.max,p.hp+Math.max(1,Math.floor(p.max*.022)));
+      const reg=p.hp-before;
+      if(reg>0&&events){
+        events.push({kind:'regen',side:p===a?'a':'b',healed:reg,hp:p.hp,max:p.max});
+      }
+    }
+  }
+  if(!b.hp){
+    f.end='win';
+  }else if(!a.hp){
+    if(f.isBossRaid){
+      log(f,`${displayName(a)} пал в бою с боссом!`);
+      const nextAlive=f.team.findIndex(x=>x.fighter.hp>0);
+      if(nextAlive!==-1){
+        switchActiveBossPet(f,nextAlive,events);
+      }else{
+        f.end='lose';
+      }
+    }else{
+      f.end='lose';
+    }
+  }else if(f.turn===36){
+    f.end='draw';
+  }
+
+  if(f.end&&!f.rewarded){
+    f.rewarded=true;
+    const isRaid=raid();
+    const teamBonus=isRaid&&f.team?Math.max(0,(f.team.length-1)*20):0;
+    let sparks=f.end==='win'?(isRaid?120+Math.max(0,(f.a.l-1)*4)+teamBonus:90):f.end==='draw'?35:25;
+    const sparkMult=1+(getEquippedTalisman()?.sparkBonus||0);
+    sparks=Math.round(sparks*sparkMult);
+    state.sparks+=sparks;
+    const xpGain=f.end==='win'?28:f.end==='draw'?16:12;
+    const xpTargets=isRaid&&f.team?f.team.map(x=>x.fighter.name):[f.a.name];
+    const xpNotes=xpTargets.map(nm=>`${displayName(pets.find(x=>x.name===nm)||f.a)}${grantXp(nm,xpGain)}`);
+    const title=f.end==='win'?'🏆 Победа! Награда:':f.end==='draw'?'🤝 Ничья! Награда:':'💥 Поражение. Награда:';
+    f.rewardSummary=`${title} +${sparks} ✨ искр · ${xpNotes.join(', ')}`;
+    saveState();
+    log(f,`Итог: +${sparks} ✨ искр · ${xpNotes.join('; ')}.`);
+  }
+  return events||[];
+}
+
+function triggerClass(el,cls,ms=980){
+  if(!el)return;
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+  setTimeout(()=>el.classList.remove(cls),ms);
+}
+
+function spawnMagicAura(xPct,yPct,aura,withRune=true){
+  const layer=$('fx-layer');
+  if(!layer)return;
+  const glow=document.createElement('div');
+  glow.className='magic-aura';
+  glow.style.left=`${xPct}%`;
+  glow.style.top=`${yPct}%`;
+  glow.style.setProperty('--aura',aura);
+  layer.appendChild(glow);
+  setTimeout(()=>glow.remove(),950);
+
+  if(withRune){
+    const rune=document.createElement('div');
+    rune.className='rune-circle';
+    rune.style.left=`${xPct}%`;
+    rune.style.top=`${yPct}%`;
+    rune.style.setProperty('--aura',aura);
+    layer.appendChild(rune);
+    setTimeout(()=>rune.remove(),1000);
+  }
+}
+
+function spawnSparkles(xPct,yPct,aura,count=12){
+  const layer=$('fx-layer');
+  if(!layer)return;
+  for(let i=0;i<count;i++){
+    const dot=document.createElement('div');
+    dot.className='sparkle-dot';
+    dot.style.left=`${xPct}%`;
+    dot.style.top=`${yPct}%`;
+    dot.style.setProperty('--aura',aura);
+    const angle=(Math.PI*2*i)/count + (Math.random()-.5)*.45;
+    const dist=36+Math.random()*54;
+    dot.style.setProperty('--dx',`${Math.round(Math.cos(angle)*dist)}px`);
+    dot.style.setProperty('--dy',`${Math.round(Math.sin(angle)*dist)}px`);
+    layer.appendChild(dot);
+    setTimeout(()=>dot.remove(),900);
+  }
+}
+
+function spawnProjectile(sx,sy,tx,ty,icon,aura){
+  const layer=$('fx-layer');
+  if(!layer)return;
+  const orb=document.createElement('div');
+  orb.className='magic-orb';
+  orb.style.setProperty('--sx',`${sx}%`);
+  orb.style.setProperty('--sy',`${sy}%`);
+  orb.style.setProperty('--tx',`${tx}%`);
+  orb.style.setProperty('--ty',`${ty}%`);
+  orb.style.setProperty('--aura',aura);
+  orb.textContent=icon;
+  layer.appendChild(orb);
+  setTimeout(()=>orb.remove(),620);
+}
+
+function spawnFloater(xPct,yPct,text,extraCls='',aura='#c3aaff'){
+  const layer=$('fx-layer');
+  if(!layer)return;
+  const el=document.createElement('div');
+  el.className=`floater ${extraCls}`.trim();
+  el.style.left=`${xPct}%`;
+  el.style.top=`${yPct}%`;
+  el.style.setProperty('--aura',aura);
+  el.textContent=text;
+  layer.appendChild(el);
+  setTimeout(()=>el.remove(),1300);
+}
+
+function spawnImpact(xPct,yPct,icon,aura,special,crit){
+  const layer=$('fx-layer');
+  if(!layer)return;
+  const ring=document.createElement('div');
+  ring.className=`impact-ring${crit?' crit':''}`;
+  ring.style.left=`${xPct}%`;
+  ring.style.top=`${yPct}%`;
+  ring.style.setProperty('--aura',aura);
+  layer.appendChild(ring);
+  setTimeout(()=>ring.remove(),820);
+
+  const slash=document.createElement('div');
+  slash.className='slash-fx';
+  slash.style.left=`${xPct}%`;
+  slash.style.top=`${yPct}%`;
+  slash.style.setProperty('--aura',aura);
+  slash.textContent=icon;
+  layer.appendChild(slash);
+  setTimeout(()=>slash.remove(),820);
+
+  spawnSparkles(xPct,yPct,aura,special?16:10);
+}
+
+function updateHpBarInstant(side,hp,max){
+  const percent=Math.max(0,Math.round(100*hp/max));
+  set(`hp-${side}`,`${hp} / ${max}`);
+  $(`bar-${side}`).style.width=`${percent}%`;
+  $(`track-${side}`).setAttribute('aria-valuenow',percent);
+  $(`actor-${side}`).classList.toggle('fall',!hp);
+}
+
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const getMoveButtons=()=>[...document.querySelectorAll('[data-move]')];
+
+async function playTurnAnimations(events){
+  animating=true;
+  for(const x of getMoveButtons())x.disabled=true;
+
+  for(const ev of events){
+    if(ev.kind==='switch'){
+      bar('a',ev.fighter);
+      const actor=$('actor-a');
+      triggerClass(actor,'heal-up',850);
+      spawnMagicAura(25,56,'#9beaac',true);
+      spawnFloater(25,36,`🐾 В бой: ${displayName(ev.fighter)}!`,'heal','#9beaac');
+      await wait(650);
+      continue;
+    }
+    if(ev.kind==='miss'){
+      const attEl=$(`actor-${ev.attacker}`);
+      const tgtEl=$(`actor-${ev.target}`);
+      const attX=ev.attacker==='a'?26:74;
+      const tgtX=ev.target==='b'?74:26;
+      const fx=typeFx[ev.moveType]||{icon:'💨',aura:'#ffb86c'};
+
+      spawnMagicAura(attX,56,fx.aura,ev.special);
+      triggerClass(attEl,ev.special?'lunge-special':'lunge-hit',ev.special?950:680);
+      await wait(ev.special?340:230);
+
+      spawnProjectile(attX,54,tgtX+8,48,fx.icon,fx.aura);
+      await wait(ev.special?350:260);
+
+      triggerClass(tgtEl,'dodged',640);
+      spawnSparkles(tgtX,52,'#ffd09e',8);
+      spawnFloater(tgtX,40,'💨 ПРОМАХ!','miss','#ffd09e');
+      await wait(680);
+      continue;
+    }
+    if(ev.kind==='hide'){
+      const actor=$(`actor-${ev.side}`);
+      const xPos=ev.side==='a'?25:75;
+      triggerClass(actor,'guard-up',840);
+      spawnMagicAura(xPos,56,'#8fd3ff',true);
+      spawnSparkles(xPos,56,'#8fd3ff',10);
+      spawnFloater(xPos,36,'🫥 Укрытие · 10% урона','block','#8fd3ff');
+      await wait(620);
+      continue;
+    }
+    if(ev.kind==='regen'){
+      const actor=$(`actor-${ev.side}`);
+      const xPos=ev.side==='a'?25:75;
+      triggerClass(actor,'heal-up',900);
+      spawnMagicAura(xPos,56,'#9beaac',true);
+      spawnSparkles(xPos,54,'#9beaac',12);
+      updateHpBarInstant(ev.side,ev.hp,ev.max);
+      spawnFloater(xPos,34,`✨ +${ev.healed} HP`,'heal','#9beaac');
+      await wait(620);
+      continue;
+    }
+    if(ev.kind==='attack'){
+      const attEl=$(`actor-${ev.attacker}`);
+      const tgtEl=$(`actor-${ev.target}`);
+      const attX=ev.attacker==='a'?26:74;
+      const tgtX=ev.target==='b'?74:26;
+      const fx=typeFx[ev.moveType]||{icon:'✨',aura:'#c3aaff'};
+
+      spawnMagicAura(attX,56,fx.aura,ev.special);
+      triggerClass(attEl,ev.special?'lunge-special':'lunge-hit',ev.special?1000:700);
+      await wait(ev.special?360:240);
+
+      spawnProjectile(attX,54,tgtX,54,fx.icon,fx.aura);
+      await wait(ev.special?380:290);
+
+      triggerClass(tgtEl,'hurt',660);
+      if(ev.crit||ev.special){
+        triggerClass($('stage'),'shake',560);
+      }
+
+      spawnMagicAura(tgtX,54,fx.aura,ev.special||ev.crit);
+      spawnImpact(tgtX,54,fx.icon,fx.aura,ev.special,ev.crit);
+      updateHpBarInstant(ev.target,ev.targetHp,ev.targetMax);
+
+      if(ev.absorbed>0){
+        spawnFloater(tgtX,30,`🛡 −${ev.absorbed} щит`,'shield','#c3aaff');
+      }
+      const cls=ev.crit?'crit':ev.elem>1?'super':ev.elem<1?'weak':'';
+      const prefix=ev.crit?'КРИТ! ':ev.elem>1?'СУПЕР! ':'';
+      spawnFloater(tgtX,42,`${prefix}−${ev.dmg}`,cls,fx.aura);
+
+      if(ev.healed>0){
+        await wait(240);
+        triggerClass(attEl,'heal-up',880);
+        spawnMagicAura(attX,56,'#9beaac',true);
+        spawnSparkles(attX,54,'#9beaac',12);
+        updateHpBarInstant(ev.attacker,ev.attackerHp,ev.attackerMax);
+        spawnFloater(attX,34,`✨ +${ev.healed} HP`,'heal','#9beaac');
+      }
+      await wait(720);
+    }
+  }
+  animating=false;
+}
+
+function rollRarity(pity,maxPity,minRarity='common'){
+  if(pity>=maxPity-1)return 'legendary';
+  const order=['common','rare','epic','legendary'];
+  const minIdx=order.indexOf(minRarity);
+  const pool=order.slice(minIdx).map(k=>({k,w:rarities[k].weight}));
+  const total=pool.reduce((s,x)=>s+x.w,0);
+  let r=Math.random()*total;
+  for(const x of pool){r-=x.w;if(r<=0)return x.k}
+  return 'legendary';
+}
+
+function openMoveBox(cost,minRarity){
+  if(state.sparks<cost){toast('Недостаточно искр ✨');return}
+  state.sparks-=cost;
+  state.pityMoveBox++;
+  const rarity=rollRarity(state.pityMoveBox,35,minRarity);
+  if(rarity==='legendary'||rarity==='epic')state.pityMoveBox=0;
+  const tpl=allMoveTemplates[Math.floor(Math.random()*allMoveTemplates.length)];
+  const mult=calcMoveMult(tpl,rarity);
+  const uid=`${tpl.id}-${rarity}-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+  state.learnedMoves.push({uid,moveId:tpl.id,rarity});
+  saveState();
+  renderAll();
+  toast(`Ящик: ${typeFx[tpl.type]?.icon||'⚔'} ${tpl.name} (${rarities[rarity].label}, ×${mult.toFixed(2)})`);
+}
+
+function openEgg(cost,minRarity){
+  if(state.sparks<cost){toast('Недостаточно искр ✨');return}
+  state.sparks-=cost;
+  state.pityEgg++;
+  const rarity=rollRarity(state.pityEgg,32,minRarity);
+  if(rarity==='legendary'||rarity==='epic')state.pityEgg=0;
+  const candidate=pets[Math.floor(Math.random()*pets.length)];
+  if(!state.owned[candidate.name]){
+    state.owned[candidate.name]={level:1,xp:0,customMove:null};
+    saveState();
+    renderAll();
+    toast(`Новый питомец: ${candidate.name} (1 ур., ${rarities[rarity].label})!`);
+  }else{
+    const bonusSparks=rarities[rarity].salvage;
+    state.sparks+=bonusSparks;
+    saveState();
+    renderAll();
+    toast(`Дубликат ${candidate.name} разобран на +${bonusSparks} ✨ искр.`);
+  }
+}
+
+function openChest(cost,minRarity){
+  if(state.sparks<cost){toast('Недостаточно искр ✨');return}
+  state.sparks-=cost;
+  state.pityChest++;
+  const rarity=rollRarity(state.pityChest,39,minRarity);
+  if(rarity==='legendary'||rarity==='epic')state.pityChest=0;
+  const matching=itemCatalog.filter(x=>x.rarity===rarity);
+  const pickedItem=matching[Math.floor(Math.random()*matching.length)]||itemCatalog[0];
+  const uid=`${pickedItem.id}-${Date.now()}-${Math.random().toString(36).slice(2,6)}`;
+  state.items.push({uid,catalogId:pickedItem.id,rarity});
+  saveState();
+  renderAll();
+  toast(`Сундук: ${pickedItem.icon} ${pickedItem.name} (${rarities[rarity].label})`);
+}
+
+function showTypes(){
+  const rows=Object.entries(types).map(([type,[strong,weak]])=>`<tr><th scope="row">${type}</th><td>${strong.join(', ')||'—'}</td><td>${weak.join(', ')}</td></tr>`).join('');
+  $('types').innerHTML=`<table><thead><tr><th>Атака</th><th>×1,5</th><th>×0,67</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function populateMoveTypeFilter(){
+  const sel=$('filter-move-type');
+  const current=sel.value;
+  sel.innerHTML=`<option value="ALL">Все типы (по 100 атак каждого · 1100)</option>`+
+    allMoveTypes.map(t=>`<option value="${t}">${typeFx[t]?.icon||'⚔'} ${t} (100 атак)</option>`).join('');
+  if([...sel.options].some(o=>o.value===current))sel.value=current;
+}
+
+function bar(side,p){
+  const percent=Math.round(100*p.hp/p.max);
+  set(`hp-${side}`,`${p.hp} / ${p.max}`);
+  $(`bar-${side}`).style.width=`${percent}%`;
+  $(`track-${side}`).setAttribute('aria-valuenow',percent);
+  $(`icon-${side}`).innerHTML=renderCreatureArt(p, side==='b');
+  set(`name-${side}`,displayName(p));
+  $(`actor-${side}`).classList.toggle('fall',!p.hp);
+}
+
+function renderBossTeamChips(){
+  const box=$('boss-team-box');
+  const isRaid=raid();
+  box.hidden=!isRaid;
+  if(!isRaid)return;
+  const teamIndices=getBossTeamIndices();
+  $('boss-team-chips').innerHTML=teamIndices.map((idx,pos)=>{
+    const p=pets[idx];
+    const rec=state.owned[p.name];
+    const fighterObj=F?.team?.[pos]?.fighter;
+    const hpText=fighterObj?` (${fighterObj.hp}/${fighterObj.max} HP)`:` (${rec?.level||1} ур.)`;
+    const isDead=fighterObj&&fighterObj.hp<=0;
+    const isCurrent=idx===state.picked;
+    return `<button type="button" class="team-chip${isCurrent?' active':''}${isDead?' dead':''}" data-team-slot="${pos}" ${isDead||animating?'disabled':''}>
+      <span>${isCurrent?'▶ ':''}${p.name}${hpText}</span>
+    </button>`;
+  }).join('')+`<span class="sub" style="align-self:center">Кликай по питомцам в списке справа, чтобы менять отряд (до 3)</span>`;
+}
+
+function renderRoster(){
+  const was=document.activeElement?.dataset.pet;
+  const isRaid=raid();
+  const teamIndices=getBossTeamIndices();
+  $('roster').innerHTML=pets.map((p,i)=>{
+    const own=state.owned[p.name];
+    const inTeam=isRaid&&own&&teamIndices.includes(i);
+    return `<button type="button" class="tile${i===state.picked?' selected':''}" data-pet="${i}" aria-pressed="${i===state.picked}">
+      ${inTeam?'<span class="tile-check">В отряде</span>':''}
+      <span class="thumb" aria-hidden="true">${renderCreatureArt(p,false)}</span>
+      <span class="tile-text">
+        <span class="tile-title">${p.name}${own?` · ${own.level} ур.`:''}</span>
+        <span class="tile-detail">${p.type} · ${own?p.role:'Из яйца'}</span>
+      </span>
+    </button>`;
+  }).join('');
+  if(was!=null)$('roster').querySelector(`[data-pet="${was}"]`)?.focus({preventScroll:true});
+  set('roster-count',`${Object.keys(state.owned).length}/${pets.length} открыто`);
+  renderBossTeamChips();
+}
+
+function renderTabsData(){
+  const activePet=pets[state.picked];
+  const activeRec=state.owned[activePet.name];
+  const ownedNames=Object.keys(state.owned);
+  set('sparks-val',state.sparks);
+  set('cases-sparks',state.sparks);
+  set('active-pet-badge',`${activePet.name} · ${activeRec?.level||1} ур.`);
+  set('tab-pets-count',`(${ownedNames.length})`);
+  const totalBag=state.items.length+state.learnedMoves.length;
+  set('tab-bag-count',`(${totalBag})`);
+  set('owned-count',`${ownedNames.length} из ${pets.length}`);
+  set('bag-total',`${totalBag} предметов`);
+  set('pity-egg',state.pityEgg);
+  set('pity-chest',state.pityChest);
+  set('pity-move-box',state.pityMoveBox);
+
+  const scr=getEquippedScroll(activePet);
+  const tal=getEquippedTalisman();
+  const cmName=activeRec?.customMove?getMoveTemplate(activeRec.customMove.moveId).name:'базовая';
+  set('equip-hint',`Атака №2: ${cmName} · Свиток: ${scr?`${scr.icon} ${scr.name}`:'нет'} · Талисман: ${tal?`${tal.icon} ${tal.name}`:'нет'}`);
+  set('reward-hint',raid()?'Победа над боссом: от 120 ✨ · без лимитов':'Победа в дуэли: 90 ✨ · Ничья: 35 ✨ · Поражение: 25 ✨');
+
+  $('owned-list').innerHTML=ownedNames.map(nameStr=>{
+    const idx=pets.findIndex(x=>x.name===nameStr);
+    const p=pets[idx];
+    const rec=state.owned[nameStr];
+    const isSel=idx===state.picked;
+    const cmInfo=rec.customMove
+      ?` · Атака №2: ${getMoveTemplate(rec.customMove.moveId).name} (${rarities[rec.customMove.rarity]?.label||''})`
+      :'';
+    return `<div class="inv-row">
+      <div class="inv-avatar">${renderCreatureArt(p,false)}</div>
+      <div class="inv-meta">
+        <b>${displayName({...p,l:rec.level})} · ${rec.level} ур.</b>
+        <small>${p.type} · ${p.role} · Опыт: ${rec.level>=50?'MAX':`${rec.xp}/${xpNeeded(rec.level)}`}${cmInfo}</small>
+      </div>
+      <div class="inv-actions">
+        ${rec.customMove?`<button type="button" class="smallbtn" data-clear-pet-move="${idx}">Сбросить атаку</button>`:''}
+        <button type="button" class="smallbtn ${isSel?'ok':'accent'}" data-pick-pet="${idx}">${isSel?'На арене':'На арену'}</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  const typeFilter=$('filter-move-type').value;
+  const searchFilter=($('filter-move-search').value||'').trim().toLowerCase();
+  const filteredMoves=state.learnedMoves.filter(m=>{
+    const tpl=getMoveTemplate(m.moveId);
+    const rar=rarities[m.rarity]||rarities.common;
+    if(typeFilter!=='ALL'&&tpl.type!==typeFilter)return false;
+    if(searchFilter){
+      const hay=`${tpl.name} ${tpl.type} ${rar.label} ${effectLabels[tpl.effect]||''}`.toLowerCase();
+      if(!hay.includes(searchFilter))return false;
+    }
+    return true;
+  });
+
+  $('moves-list').innerHTML=filteredMoves.length?filteredMoves.map(m=>{
+    const tpl=getMoveTemplate(m.moveId);
+    const rar=rarities[m.rarity]||rarities.common;
+    const mult=calcMoveMult(tpl,m.rarity);
+    const isEquipped=activeRec?.customMove?.uid===m.uid;
+    return `<div class="inv-row">
+      <div class="inv-meta">
+        <b>${typeFx[tpl.type]?.icon||'⚔'} ${tpl.name} <span class="${rar.cls}">(${rar.label})</span></b>
+        <small>${tpl.type} · Сила ×${mult.toFixed(2)} · ${effectLabels[tpl.effect]||'—'} · КД: ${tpl.maxCd} ход.</small>
+      </div>
+      <div class="inv-actions">
+        <button type="button" class="smallbtn ${isEquipped?'ok':'accent'}" data-apply-move="${m.uid}">${isEquipped?'Применена к '+activePet.name:'Применить к '+activePet.name}</button>
+        <button type="button" class="smallbtn gold" data-salvage-move="${m.uid}">Разобрать (+${rar.salvage} ✨)</button>
+      </div>
+    </div>`;
+  }).join(''):'<p class="sub">Выбитых атак по текущему фильтру нет. Открой «Ящик техник и атак» во вкладке «Кейсы и ящики».</p>';
+
+  const scrolls=state.items.filter(it=>getItem(it.catalogId)?.kind==='scroll');
+  const talismans=state.items.filter(it=>getItem(it.catalogId)?.kind==='talisman');
+
+  $('scrolls-list').innerHTML=scrolls.length?scrolls.map(it=>{
+    const cat=getItem(it.catalogId);
+    const rar=rarities[it.rarity]||rarities.common;
+    const eq=state.equippedScroll===cat.id;
+    const compat=cat.type==='Обычный'||cat.type===activePet.type;
+    return `<div class="inv-row">
+      <div class="inv-meta">
+        <b>${cat.icon} ${cat.name} <span class="${rar.cls}">(${rar.label})</span></b>
+        <small>${cat.desc}${compat?'':' · не подходит текущей стихии'}</small>
+      </div>
+      <div class="inv-actions">
+        <button type="button" class="smallbtn ${eq?'ok':'accent'}" data-equip-scroll="${cat.id}">${eq?'Надет':'Надеть'}</button>
+        <button type="button" class="smallbtn gold" data-salvage="${it.uid}">Разобрать (+${rar.salvage} ✨)</button>
+      </div>
+    </div>`;
+  }).join(''):'<p class="sub">Свитков пока нет. Открой сундук снаряжения во вкладке «Кейсы и ящики».</p>';
+
+  $('talismans-list').innerHTML=talismans.length?talismans.map(it=>{
+    const cat=getItem(it.catalogId);
+    const rar=rarities[it.rarity]||rarities.common;
+    const eq=state.equippedTalisman===cat.id;
+    return `<div class="inv-row">
+      <div class="inv-meta">
+        <b>${cat.icon} ${cat.name} <span class="${rar.cls}">(${rar.label})</span></b>
+        <small>${cat.desc}</small>
+      </div>
+      <div class="inv-actions">
+        <button type="button" class="smallbtn ${eq?'ok':'accent'}" data-equip-talisman="${cat.id}">${eq?'Надет':'Надеть'}</button>
+        <button type="button" class="smallbtn gold" data-salvage="${it.uid}">Разобрать (+${rar.salvage} ✨)</button>
+      </div>
+    </div>`;
+  }).join(''):'<p class="sub">Талисманов пока нет. Открой сундук снаряжения во вкладке «Кейсы и ящики».</p>';
+}
+
+function renderMoveButtons(fighter, live){
+  const attackBtns=fighter.attacks.map((atk,i)=>{
+    const icon=typeFx[atk.type]?.icon||'⚔';
+    const rarTag=atk.rarity?` · ${rarities[atk.rarity]?.label||''}`:'';
+    const subText=`${atk.type} · ×${atk.mult.toFixed(2)}${rarTag} · без задержки · кл. ${i+1}`;
+    return `<button type="button" class="action" data-move="atk${i}" ${!live||animating?'disabled':''}>${icon} ${atk.name}<small>${subText}</small></button>`;
+  }).join('');
+
+  const hideBtn=`<button type="button" class="action guard-btn" data-move="hide" ${!live||animating?'disabled':''}>🫥 Укрыться<small>Проходит 10% урона · клавиша 5</small></button>`;
+  $('move-buttons').innerHTML=attackBtns+hideBtn;
+  for(const btn of getMoveButtons()){
+    btn.onclick=()=>act(btn.dataset.move);
+  }
+}
+
+function render(){
+  const pBase=pets[state.picked];
+  const lvl=getPlayerLevel();
+  $('level').value=lvl;
+  const enc=getCurrentEncounter();
+  const isRaid=raid();
+  set('enemy-summary',`${enc.enemy.name} · ${enc.enemyLevel} ур.`);
+  set('enemy-type-badge',enc.enemy.type);
+
+  const a=make(pBase,lvl,true);
+  const b=make(enc.enemy,enc.enemyLevel,false);
+  const live=F&&!F.end;
+  $('stage').dataset.zone=isRaid?bosses.findIndex(x=>x.name===enc.enemy.name)%4:3;
+  const p=F?.a??a, q=F?.b??b;
+  bar('a',p); bar('b',q);
+  set('enemy-label',isRaid?'Босс':'Игрок');
+  const status=F?.end==='win'?'Победа!':F?.end==='lose'?'Поражение':F?.end==='draw'?'Ничья: лимит ходов':live?'Выбери атаку или укрытие':'Нажми «Начать бой»';
+  set('round',F?`Ход ${F.turn}${F.end?' · итог':''}`:'Подготовка');
+  set('callout',status);
+  $('callout').dataset.tone=F?.end==='win'?'win':F?.end==='lose'?'lose':'';
+  const rb=$('reward-banner');
+  if(F?.end&&F.rewardSummary){
+    rb.hidden=false;
+    rb.className=`reward-banner ${F.end}`;
+    rb.textContent=F.rewardSummary;
+  }else{
+    rb.hidden=true;
+    rb.textContent='';
+  }
+  const nextPetBtn=$('next-pet-fight');
+  if(!F){
+    $('start').hidden=false;
+    set('start','Начать бой');
+    nextPetBtn.hidden=true;
+  }else if(live){
+    $('start').hidden=true;
+    nextPetBtn.hidden=true;
+  }else{
+    $('start').hidden=true;
+    nextPetBtn.hidden=false;
+    nextPetBtn.disabled=animating;
+  }
+
+  renderMoveButtons(p, live);
+
+  const liveActions=$('live-fight-actions');
+  if(liveActions){
+    liveActions.hidden=!live;
+    $('forfeit-fight').disabled=animating;
+  }
+  $('stats').innerHTML=[['Здоровье',a.max],['Атака',a.atk],['Защита',Math.round(a.def)],['Скорость',a.spd]].map(([k,v])=>`<div class="stat"><b>${v}</b>${k}</div>`).join('');
+  $('journal-card').hidden=!F?.log.length;
+  $('journal').innerHTML=F?[...F.log].slice(-32).reverse().map(line=>`<li>${line}</li>`).join(''):'';
+  $('journal').scrollTop=0;
+  renderTabsData();
+}
+
+function renderAll(){renderRoster();render()}
+function change(rollNew=false){
+  F=null;
+  animating=false;
+  $('fx-layer').innerHTML='';
+  if(rollNew)rollEncounter(false);
+  render();
+}
+
+document.querySelectorAll('[data-tab]').forEach(btn=>{
+  btn.onclick=()=>{
+    const tab=btn.dataset.tab;
+    document.querySelectorAll('[data-tab]').forEach(t=>t.setAttribute('aria-selected',String(t===btn)));
+    for(const panel of ['arena','pets','cases','bag']){
+      $(`panel-${panel}`).hidden=panel!==tab;
+    }
+    renderTabsData();
+  };
+});
+
+$('mode').onchange=()=>change(true);
+$('level').onchange=()=>{
+  const v=asLevel('level');
+  $('level').value=v;
+  const pName=pets[state.picked].name;
+  if(state.owned[pName]){state.owned[pName].level=v;saveState()}
+  change(true);
+};
+$('refresh-enemy').onclick=()=>{
+  F=null;
+  animating=false;
+  $('fx-layer').innerHTML='';
+  const next=rollEncounter(true);
+  render();
+  toast(`Новый соперник: ${next.enemy.name} (${next.enemyLevel} ур.)`);
+};
+
+$('boss-team-chips').onclick=async e=>{
+  const chip=e.target.closest('[data-team-slot]');
+  if(!chip||!F||!F.isBossRaid||F.end||animating)return;
+  const pos=Number(chip.dataset.teamSlot);
+  const events=[];
+  if(switchActiveBossPet(F,pos,events)){
+    await playTurnAnimations(events);
+    render();
+  }
+};
+
+$('roster').onclick=e=>{
+  const btn=e.target.closest('[data-pet]');
+  if(!btn)return;
+  const idx=Number(btn.dataset.pet);
+  if(!state.owned[pets[idx]?.name]){
+    state.picked=idx;
+    saveState();
+    renderAll();
+    change(true);
+    return;
+  }
+  if(raid()){
+    toggleBossTeamMember(idx);
+    renderAll();
+    return;
+  }
+  state.picked=idx;
+  saveState();
+  renderAll();
+  change(true);
+};
+
+$('owned-list').onclick=e=>{
+  const clearBtn=e.target.closest('[data-clear-pet-move]');
+  if(clearBtn){
+    const idx=Number(clearBtn.dataset.clearPetMove);
+    const pName=pets[idx]?.name;
+    if(pName&&state.owned[pName]){
+      state.owned[pName].customMove=null;
+      saveState();
+      renderAll();
+      toast(`Атака питомца ${pName} возвращена к базовой`);
+    }
+    return;
+  }
+  const btn=e.target.closest('[data-pick-pet]');
+  if(!btn)return;
+  state.picked=Number(btn.dataset.pickPet);
+  saveState();
+  renderAll();
+  change(true);
+  toast(`Выбран питомец: ${pets[state.picked].name}`);
+};
+
+$('filter-move-type').onchange=renderTabsData;
+$('filter-move-search').oninput=renderTabsData;
+
+$('panel-bag').onclick=e=>{
+  const applyBtn=e.target.closest('[data-apply-move]');
+  if(applyBtn){
+    const uid=applyBtn.dataset.applyMove;
+    const found=state.learnedMoves.find(x=>x.uid===uid);
+    if(!found)return;
+    const activePet=pets[state.picked];
+    if(!state.owned[activePet.name])state.owned[activePet.name]={level:1,xp:0,customMove:null};
+    state.owned[activePet.name].customMove={uid:found.uid,moveId:found.moveId,rarity:found.rarity};
+    saveState();
+    renderAll();
+    const tpl=getMoveTemplate(found.moveId);
+    toast(`Атака «${tpl.name}» применена к ${activePet.name}`);
+    return;
+  }
+  const salMoveBtn=e.target.closest('[data-salvage-move]');
+  if(salMoveBtn){
+    const uid=salMoveBtn.dataset.salvageMove;
+    const idx=state.learnedMoves.findIndex(x=>x.uid===uid);
+    if(idx===-1)return;
+    const item=state.learnedMoves[idx];
+    for(const rec of Object.values(state.owned)){
+      if(rec.customMove?.uid===uid)rec.customMove=null;
+    }
+    const gain=(rarities[item.rarity]||rarities.common).salvage;
+    state.learnedMoves.splice(idx,1);
+    state.sparks+=gain;
+    saveState();
+    renderAll();
+    toast(`Атака разобрана: +${gain} ✨ искр.`);
+    return;
+  }
+  const scrBtn=e.target.closest('[data-equip-scroll]');
+  if(scrBtn){
+    const id=scrBtn.dataset.equipScroll;
+    state.equippedScroll=state.equippedScroll===id?null:id;
+    saveState();renderTabsData();return;
+  }
+  const talBtn=e.target.closest('[data-equip-talisman]');
+  if(talBtn){
+    const id=talBtn.dataset.equipTalisman;
+    state.equippedTalisman=state.equippedTalisman===id?null:id;
+    saveState();renderTabsData();return;
+  }
+  const salBtn=e.target.closest('[data-salvage]');
+  if(salBtn){
+    const uid=salBtn.dataset.salvage;
+    const idx=state.items.findIndex(x=>x.uid===uid);
+    if(idx===-1)return;
+    const item=state.items[idx];
+    const cat=getItem(item.catalogId);
+    if(state.equippedScroll===cat?.id)state.equippedScroll=null;
+    if(state.equippedTalisman===cat?.id)state.equippedTalisman=null;
+    const gain=(rarities[item.rarity]||rarities.common).salvage;
+    state.items.splice(idx,1);
+    state.sparks+=gain;
+    saveState();
+    renderTabsData();
+    toast(`Разобрано: +${gain} ✨ искр.`);
+  }
+};
+
+$('open-move-box-80').onclick=()=>openMoveBox(80,'common');
+$('open-move-box-200').onclick=()=>openMoveBox(200,'rare');
+$('open-egg-100').onclick=()=>openEgg(100,'common');
+$('open-egg-250').onclick=()=>openEgg(250,'rare');
+$('open-chest-90').onclick=()=>openChest(90,'common');
+$('open-chest-210').onclick=()=>openChest(210,'rare');
+$('grant-sparks-500').onclick=()=>{
+  state.sparks+=500;
+  saveState();
+  renderAll();
+  toast('+500 ✨ искр добавлено на баланс');
+};
+
+$('export-save').onclick=async()=>{
+  const code=encodeSaveCode();
+  try{
+    if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(code);
+    toast('Код прогресса скопирован в буфер обмена');
+  }catch{
+    prompt('Скопируй код прогресса для переноса:',code);
+  }
+};
+
+$('import-save').onclick=()=>{
+  const raw=prompt('Вставь код сохранения или JSON прогресса:');
+  if(raw==null)return;
+  try{
+    const imported=decodeSaveCode(raw);
+    state=imported;
+    currentEncounter=null;
+    F=null;
+    animating=false;
+    $('fx-layer').innerHTML='';
+    saveState();
+    $('level').value=getPlayerLevel();
+    rollEncounter(false);
+    renderAll();
+    toast('Прогресс успешно перенесён!');
+  }catch{
+    toast('Некорректный код сохранения');
+  }
+};
+
+$('restore-backup').onclick=()=>{
+  try{
+    const raw=localStorage.getItem(BACKUP_KEY)||localStorage.getItem(STORAGE_KEY)||sessionStorage.getItem(SESSION_KEY)||(window.name&&window.name.startsWith('TELEMON_SAVE_V3:')?window.name.slice('TELEMON_SAVE_V3:'.length):null);
+    if(!raw){toast('Резервная копия не найдена');return}
+    state=normalizeState(JSON.parse(raw));
+    currentEncounter=null;
+    F=null;
+    animating=false;
+    $('fx-layer').innerHTML='';
+    saveState();
+    $('level').value=getPlayerLevel();
+    rollEncounter(false);
+    renderAll();
+    toast('Прогресс восстановлен из резервной копии');
+  }catch{
+    toast('Не удалось восстановить резервную копию');
+  }
+};
+
+window.addEventListener('pagehide',()=>saveState());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveState()});
+
+$('reset-save').onclick=()=>{
+  try{
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(BACKUP_KEY);
+    localStorage.removeItem('telemon_pet_lab_v2');
+    localStorage.removeItem('telemon_pet_lab_backup_v1');
+  }catch{}
+  try{sessionStorage.removeItem(SESSION_KEY)}catch{}
+  try{if(window.name&&window.name.startsWith('TELEMON_SAVE_V3:'))window.name=''}catch{}
+  state=defaultState();
+  saveState();
+  currentEncounter=null;
+  $('level').value='1';
+  F=null;
+  animating=false;
+  $('fx-layer').innerHTML='';
+  renderAll();
+  toast('Сохранение сброшено. Начинаем с Уголька 1-го уровня.');
+};
+
+$('start').onclick=()=>{
+  const lvl=getPlayerLevel();
+  const enc=getCurrentEncounter();
+  F=battle(pets[state.picked],enc.enemy,lvl,enc.enemyLevel,raid());
+  animating=false;
+  $('fx-layer').innerHTML='';
+  render();
+};
+
+function startNextFightWithOtherPet(){
+  const ownedIndices=pets.map((p,i)=>state.owned[p.name]?i:-1).filter(i=>i!==-1);
+  if(ownedIndices.length>1){
+    const others=ownedIndices.filter(i=>i!==state.picked);
+    state.picked=others[Math.floor(Math.random()*others.length)];
+  }else{
+    const others=pets.map((_,i)=>i).filter(i=>i!==state.picked);
+    if(others.length){
+      const nextIdx=others[Math.floor(Math.random()*others.length)];
+      state.picked=nextIdx;
+      if(!state.owned[pets[nextIdx].name]){
+        state.owned[pets[nextIdx].name]={level:1,xp:0,customMove:null};
+      }
+    }
+  }
+  if(raid()){
+    const team=getBossTeamIndices();
+    if(!team.includes(state.picked)){
+      state.bossTeam=[state.picked,...team].slice(0,3);
+    }
+  }
+  saveState();
+  renderRoster();
+  const lvl=getPlayerLevel();
+  const enc=rollEncounter(true);
+  F=battle(pets[state.picked],enc.enemy,lvl,enc.enemyLevel,raid());
+  animating=false;
+  $('fx-layer').innerHTML='';
+  render();
+  toast(`Новый бой: ${pets[state.picked].name} против ${enc.enemy.name}!`);
+}
+
+$('next-pet-fight').onclick=()=>{
+  if(animating||!F||!F.end)return;
+  startNextFightWithOtherPet();
+};
+
+$('forfeit-fight').onclick=()=>{
+  if(animating||!F||F.end)return;
+  F.end='surrender';
+  F.rewarded=true;
+  F.rewardSummary='🏳️ Вы сдались. Награды и опыт не начислены.';
+  log(F,'Вы сдались посреди боя — награды и опыт не начислены.');
+  $('fx-layer').innerHTML='';
+  render();
+  toast('Бой завершён сдачей — без наград');
+};
+
+async function act(move){
+  if(!F||F.end||animating)return;
+
+  const events=step(F,move,Math.random,true);
+  await playTurnAnimations(events);
+  render();
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,textarea'))return;
+  const move={'1':'atk0','2':'atk1','3':'atk2','4':'atk3','5':'hide'}[e.key];
+  if(move)act(move);
+});
+
+
+const ghDialog=$('gh-dialog');
+function fillGhForm(){
+  const cfg=getGhConfig();
+  $('gh-owner').value=cfg.owner;
+  $('gh-repo').value=cfg.repo;
+  $('gh-branch').value=cfg.branch;
+  $('gh-path').value=cfg.path;
+  $('gh-token').value=cfg.token;
+  $('gh-autosync').checked=cfg.autosync;
+  $('gh-status-msg').textContent=cfg.owner&&cfg.repo?`Файл: ${cfg.owner}/${cfg.repo} (${cfg.branch}:${cfg.path})`:'Репозиторий ещё не настроен';
+}
+if($('gh-open')&&ghDialog){
+  $('gh-open').onclick=()=>{
+    fillGhForm();
+    if(typeof ghDialog.showModal==='function')ghDialog.showModal();
+    else ghDialog.setAttribute('open','');
+  };
+  $('gh-close').onclick=()=>{
+    if(typeof ghDialog.close==='function')ghDialog.close();
+    else ghDialog.removeAttribute('open');
+  };
+  $('gh-save-cfg').onclick=()=>{
+    setGhConfig({
+      owner:$('gh-owner').value,
+      repo:$('gh-repo').value,
+      branch:$('gh-branch').value,
+      path:$('gh-path').value,
+      token:$('gh-token').value,
+      autosync:$('gh-autosync').checked
+    });
+    $('gh-status-msg').textContent='Настройки GitHub сохранены в этом браузере';
+    toast('Настройки GitHub сохранены');
+  };
+  $('gh-push-now').onclick=async()=>{
+    const cfg={
+      owner:$('gh-owner').value,
+      repo:$('gh-repo').value,
+      branch:$('gh-branch').value,
+      path:$('gh-path').value,
+      token:$('gh-token').value,
+      autosync:$('gh-autosync').checked
+    };
+    setGhConfig(cfg);
+    $('gh-status-msg').textContent='Отправка прогресса на GitHub...';
+    try{
+      await pushGithubFile(cfg,state);
+      $('gh-status-msg').textContent=`Сохранено на GitHub: ${state.sparks} ✨ искр`;
+      toast('Прогресс сохранён в репозиторий GitHub!');
+    }catch(err){
+      $('gh-status-msg').textContent=err.message;
+      toast('Ошибка сохранения на GitHub');
+    }
+  };
+  $('gh-pull-now').onclick=async()=>{
+    const cfg={
+      owner:$('gh-owner').value,
+      repo:$('gh-repo').value,
+      branch:$('gh-branch').value,
+      path:$('gh-path').value,
+      token:$('gh-token').value,
+      autosync:$('gh-autosync').checked
+    };
+    setGhConfig(cfg);
+    $('gh-status-msg').textContent='Загрузка сохранения из GitHub...';
+    try{
+      const remote=await fetchGithubFile(cfg);
+      if(!remote.exists||!remote.state){
+        $('gh-status-msg').textContent='Файл сохранения в репозитории пока не создан';
+        toast('Файл сохранения на GitHub не найден');
+        return;
+      }
+      applyImportedState(remote.state,'Прогресс загружен с GitHub!');
+      $('gh-status-msg').textContent=`Загружено с GitHub: ${remote.state.sparks} ✨ искр`;
+    }catch(err){
+      $('gh-status-msg').textContent=err.message;
+      toast('Ошибка загрузки с GitHub');
+    }
+  };
+}
+
+(async function autoPullFromGithubOnStart(){
+  const cfg=getGhConfig();
+  if(!cfg.owner||!cfg.repo||!cfg.path)return;
+  try{
+    const remote=await fetchGithubFile(cfg);
+    if(remote.exists&&remote.state&&(Number(remote.state.updatedAt)||0)>(Number(state.updatedAt)||0)){
+      applyImportedState(remote.state,`Подтянут свежий прогресс с GitHub (${remote.state.sparks} ✨)`);
+    }
+  }catch{}
+})();
+
+populateMoveTypeFilter();
+showTypes();
+saveState();
+$('level').value=getPlayerLevel();
+rollEncounter(false);
+renderAll();
+</script>
+</body>
+</html>
