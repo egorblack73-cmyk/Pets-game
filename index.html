@@ -1653,19 +1653,66 @@ const mpState={
 const APINATOR_APP_KEY='app_371dae6cc706b973eee5237dd1a0cc80f357f6f9';
 const APINATOR_CLUSTER='eu';
 const MP_LOBBY_CHANNEL='my-channel';
+const MP_PRIVATE_LOBBY_CHANNEL='private-my-channel';
 
 mpState.remoteSeekers = {};
+
+function getRelayUrl(){
+  try{
+    const input=$('mp-relay-input');
+    const val=input?String(input.value||'').trim():'';
+    if(val)return val;
+  }catch{}
+  try{
+    return String(localStorage.getItem('telemon_mp_relay_url_v1')||'').trim();
+  }catch{return ''}
+}
+
+function setRelayUrl(url){
+  const clean=String(url||'').trim();
+  try{
+    if(clean)localStorage.setItem('telemon_mp_relay_url_v1',clean);
+    else localStorage.removeItem('telemon_mp_relay_url_v1');
+  }catch{}
+}
+
+function sendViaRelay(eventName, payload){
+  const relayUrl=getRelayUrl();
+  if(!relayUrl)return false;
+  try{
+    fetch(relayUrl,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        channel:MP_LOBBY_CHANNEL,
+        event:eventName,
+        data:{type:eventName,...payload}
+      })
+    }).catch(()=>{});
+    return true;
+  }catch{return false}
+}
 
 function sendViaApinator(eventName, payload){
   const ap = window.__apinatorBridge;
   if(!ap)return false;
+  const bodyObj={type:eventName,...payload};
+  const clientEvName=eventName.startsWith('client-')?eventName:`client-${eventName}`;
   try{
+    if(ap.privateChannel && typeof ap.privateChannel.trigger === 'function'){
+      ap.privateChannel.trigger(clientEvName, bodyObj);
+      return true;
+    }
     if(ap.channel && typeof ap.channel.trigger === 'function'){
-      ap.channel.trigger(eventName, payload);
+      ap.channel.trigger(clientEvName, bodyObj);
+      return true;
+    }
+    if(ap.channel && typeof ap.channel.trigger === 'function'){
+      ap.channel.trigger(eventName, bodyObj);
       return true;
     }
     if(ap.client && typeof ap.client.trigger === 'function'){
-      ap.client.trigger(MP_LOBBY_CHANNEL, eventName, payload);
+      ap.client.trigger(MP_LOBBY_CHANNEL, eventName, bodyObj);
       return true;
     }
   }catch{}
@@ -1676,6 +1723,7 @@ function publishMpEvent(eventName, payload){
   if(mpChannel){
     try{mpChannel.postMessage({type:eventName,...payload})}catch{}
   }
+  sendViaRelay(eventName, payload);
   sendViaApinator(eventName, payload);
 }
 
@@ -3417,6 +3465,13 @@ $('reset-save').onclick=()=>{
   toast('Сохранение сброшено. Начинаем с Уголька 1-го уровня.');
 };
 
+if($('mp-relay-input')){
+  const savedRelay=getRelayUrl();
+  if(savedRelay)$('mp-relay-input').value=savedRelay;
+  $('mp-relay-input').addEventListener('change',()=>setRelayUrl($('mp-relay-input').value));
+  $('mp-relay-input').addEventListener('input',()=>setRelayUrl($('mp-relay-input').value));
+}
+
 if($('mp-cancel-queue')){
   $('mp-cancel-queue').onclick=()=>{
     stopMpSearch();
@@ -3622,24 +3677,50 @@ renderAll();
 
 <script type="module">
 import { Apinator } from 'https://esm.sh/@apinator/client';
-try {
-  const client = new Apinator({
-    appKey: 'app_371dae6cc706b973eee5237dd1a0cc80f357f6f9',
-    cluster: 'eu'
-  });
-  client.connect();
-  const channel = client.subscribe('my-channel');
-  window.__apinatorBridge = { client, channel };
 
-  ['mp_seeking', 'mp_matched', 'mp_move', 'mp_leave'].forEach((evName) => {
-    channel.bind(evName, (data) => {
-      window.handleIncomingMpEvent?.(evName, data);
+function normalizeEventName(evName) {
+  const raw = String(evName || '').trim();
+  return raw.startsWith('client-') ? raw.slice('client-'.length) : raw;
+}
+
+function bindMpEvents(ch) {
+  if (!ch || typeof ch.bind !== 'function') return;
+  ['mp_seeking', 'mp_matched', 'mp_move', 'mp_leave', 'client-mp_seeking', 'client-mp_matched', 'client-mp_move', 'client-mp_leave'].forEach((evName) => {
+    ch.bind(evName, (data) => {
+      const normalizedName = normalizeEventName(evName);
+      const parsed = typeof data === 'string' ? (() => { try { return JSON.parse(data); } catch { return { raw: data }; } })() : (data || {});
+      window.handleIncomingMpEvent?.(normalizedName, parsed);
     });
   });
-
-  channel.bind('my-event', (data) => {
+  ch.bind('my-event', (data) => {
     console.log('Received:', data);
   });
+}
+
+try {
+  const relayUrl = localStorage.getItem('telemon_mp_relay_url_v1') || '';
+  const clientOptions = {
+    appKey: 'app_371dae6cc706b973eee5237dd1a0cc80f357f6f9',
+    cluster: 'eu'
+  };
+  if (relayUrl) {
+    clientOptions.channelAuthorization = { endpoint: relayUrl, transport: 'ajax' };
+  }
+  const client = new Apinator(clientOptions);
+  client.connect();
+
+  const channel = client.subscribe('my-channel');
+  bindMpEvents(channel);
+
+  let privateChannel = null;
+  if (relayUrl) {
+    try {
+      privateChannel = client.subscribe('private-my-channel');
+      bindMpEvents(privateChannel);
+    } catch {}
+  }
+
+  window.__apinatorBridge = { client, channel, privateChannel };
 } catch (err) {
   console.warn('Apinator init:', err);
 }
