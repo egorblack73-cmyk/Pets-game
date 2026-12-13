@@ -2680,10 +2680,12 @@ if($('move-assign-dialog')){
     if(slotBtn){
       const chosenSlot=slotBtn.dataset.modalPickSlot;
       const petName=assignModalState.petName;
-      const found=state.learnedMoves.find(x=>x.uid===assignModalState.moveUid);
-      if(!found||!petName||!state.owned[petName])return;
+      const foundIdx=state.learnedMoves.findIndex(x=>x.uid===assignModalState.moveUid);
+      if(foundIdx===-1||!petName||!state.owned[petName])return;
+      const found=state.learnedMoves[foundIdx];
       if(!state.owned[petName].customMoves)state.owned[petName].customMoves={};
       state.owned[petName].customMoves[chosenSlot]={uid:found.uid,moveId:found.moveId,rarity:found.rarity};
+      state.learnedMoves.splice(foundIdx,1);
       saveState();
       renderAll();
       const tpl=getMoveTemplate(found.moveId);
