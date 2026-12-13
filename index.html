@@ -2439,6 +2439,7 @@ function render(){
   $('level').value=lvl;
   const enc=getCurrentEncounter();
   const isRaid=raid();
+  renderBossTeamChips();
   set('enemy-summary',`${enc.enemy.name} · ${enc.enemyLevel} ур.`);
   set('enemy-type-badge',enc.enemy.type);
 
@@ -2511,7 +2512,10 @@ document.querySelectorAll('[data-tab]').forEach(btn=>{
   };
 });
 
-$('mode').onchange=()=>change(true);
+$('mode').onchange=()=>{
+  change(true);
+  renderRoster();
+};
 $('level').onchange=()=>{
   const v=asLevel('level');
   $('level').value=v;
